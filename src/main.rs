@@ -11,7 +11,6 @@ mod delivery;
 mod fake_server;
 mod hold;
 mod logger;
-mod migrate;
 mod modules;
 mod radiology;
 mod satusehat;
@@ -38,7 +37,6 @@ const HELP: &str = "bridging [--config database.xml] PERINTAH
                                       Jalankan service; tanpa --modul memakai modul yang aktif
   modul                               Lihat modul yang aktif (bawaan: semua)
   modul nyalakan|matikan NAMA         Atur modul service
-  pindah-riwayat FOLDER               Bawa riwayat kiriman dari folder data bridging .NET
   tahan daftar                        Lihat data yang ditahan karena hasil kirimnya tidak pasti
   tahan lepas KUNCI                   Kirim ulang data itu (sudah dicek: belum ada di SATUSEHAT)
   tahan isi KUNCI ID                  Simpan ID tanpa kirim ulang (sudah ada di SATUSEHAT)
@@ -114,12 +112,12 @@ fn lock_folder() -> Result<PathBuf> {
         return Ok(PathBuf::from(path));
     }
     if let Some(path) = env::var_os("XDG_CONFIG_HOME").filter(|path| !path.is_empty()) {
-        return Ok(PathBuf::from(path).join("SimrsGramedikaRadiologi"));
+        return Ok(PathBuf::from(path).join("SimrsBridging"));
     }
     let home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
         .context("Setel SIMRS_BRIDGING_DATA")?;
-    Ok(PathBuf::from(home).join(".config/SimrsGramedikaRadiologi"))
+    Ok(PathBuf::from(home).join(".config/SimrsBridging"))
 }
 
 fn lock_for_send() -> Result<File> {
@@ -316,14 +314,6 @@ fn run() -> Result<ExitCode> {
     }
     if args[0] == "modul" {
         println!("{}", modules::command(&lock_folder()?, &args[1..])?);
-        return Ok(ExitCode::SUCCESS);
-    }
-    if args[0] == "pindah-riwayat" {
-        let [_, from] = args.as_slice() else {
-            bail!("Pakai: pindah-riwayat FOLDER_DATA_BRIDGING_NET");
-        };
-        let _lock = exclusive_lock().context("Hentikan service Rust dulu")?;
-        println!("{}", migrate::run(Path::new(from), &lock_folder()?)?);
         return Ok(ExitCode::SUCCESS);
     }
     let service = args[0] == "jalan";

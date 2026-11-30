@@ -164,7 +164,7 @@ impl IdStore for Empty {
 fn net_history_keeps_rejections_and_holds() {
     let net = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/migrate/contoh-net/riwayat-klinis.jsonl"
+        "/src/test-fixtures/riwayat-klinis.jsonl"
     ));
     let folder = tempfile::tempdir().unwrap();
     std::fs::copy(net, folder.path().join("riwayat-klinis.jsonl")).unwrap();

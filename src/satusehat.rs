@@ -349,12 +349,15 @@ impl Api {
             .collect::<Vec<_>>();
         ids.sort();
         ids.dedup();
-        let found = if ids.len() == 1 {
-            ids.into_iter().next()
-        } else {
-            None
-        };
-        self.ids.insert(cache_key, found.clone());
+        ensure!(
+            ids.len() <= 1,
+            "Pencarian {resource} menemukan beberapa ID; pemeriksaan dihentikan"
+        );
+        let found = ids.into_iter().next();
+        // Hasil kosong dapat berubah setelah POST dalam putaran yang sama.
+        if found.is_some() {
+            self.ids.insert(cache_key, found.clone());
+        }
         Ok(found)
     }
     pub(super) fn lookup_acsn(

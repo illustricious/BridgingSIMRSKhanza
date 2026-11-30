@@ -201,13 +201,13 @@ fn renames_only_after_checks_and_failure_after_writing_is_uncertain() {
 fn reads_net_radiology_histories() {
     let images = load_image_states(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/migrate/contoh-net/riwayat-radiologi.jsonl"
+        "/src/test-fixtures/riwayat-radiologi.jsonl"
     )))
     .unwrap();
     assert_eq!(images["202611290001J1"].status, "HASIL_TIDAK_PASTI");
     let requests = load_service_states(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/migrate/contoh-net/riwayat-servicerequest.jsonl"
+        "/src/test-fixtures/riwayat-servicerequest.jsonl"
     )))
     .unwrap();
     let rejected = &requests["202611290001J1"];

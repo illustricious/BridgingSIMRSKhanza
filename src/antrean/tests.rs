@@ -43,7 +43,7 @@ fn reads_queue_data_with_empty_columns() {
 fn reads_net_sent_markers() {
     let sent = load_sent(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/migrate/contoh-net/antrean-terkirim.txt"
+        "/src/test-fixtures/antrean-terkirim.txt"
     )))
     .unwrap();
     assert!(sent.contains("add:UJI/ENC/1") && sent.contains("farmasi:QBOOK1"));

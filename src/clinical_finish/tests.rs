@@ -4,7 +4,7 @@ use super::*;
 fn reads_net_finish_history() {
     let history = journal(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/migrate/contoh-net/riwayat-selesai.jsonl"
+        "/src/test-fixtures/riwayat-selesai.jsonl"
     )))
     .unwrap();
     let done = &history["UJI/ENC/1"];

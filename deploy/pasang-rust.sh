@@ -9,11 +9,11 @@ fail() { echo "GAGAL: $*" >&2; exit 1; }
 [ "$#" -le 1 ] || fail "pemakaian: sudo sh pasang-rust.sh [database.xml]"
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-APP_DIR=/opt/simrs-bridging-rust
-DATA_DIR=/var/lib/simrs-bridging-rust
-CONFIG_DIR=/etc/simrs-bridging-rust
+APP_DIR=/opt/simrs-bridging
+DATA_DIR=/var/lib/simrs-bridging-baru
+CONFIG_DIR=/etc/simrs-bridging
 CONFIG_FILE=$CONFIG_DIR/database.xml
-UNIT_FILE=/etc/systemd/system/simrs-bridging-rust.service
+UNIT_FILE=/etc/systemd/system/simrs-bridging.service
 STAGED_CONFIG=
 CANDIDATE_CONFIG=
 
@@ -26,15 +26,25 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 [ -f "$SCRIPT_DIR/bridging" ] || fail "binary Rust 'bridging' tidak ada di $SCRIPT_DIR."
-[ -f "$SCRIPT_DIR/simrs-bridging-rust.service" ] || fail "unit systemd tidak ada di $SCRIPT_DIR."
+[ -f "$SCRIPT_DIR/simrs-bridging.service" ] || fail "unit systemd tidak ada di $SCRIPT_DIR."
 command -v systemctl >/dev/null 2>&1 || fail "systemd tidak ditemukan."
 command -v mariadb >/dev/null 2>&1 || fail "klien MariaDB 'mariadb' harus tersedia di PATH."
 command -v sudo >/dev/null 2>&1 || fail "sudo harus tersedia untuk menjalankan pemeriksaan sebagai akun service."
+
+if systemctl is-active --quiet simrs-bridging-rust; then
+    fail "hentikan simrs-bridging-rust sebelum memasang service baru."
+fi
+if systemctl is-active --quiet simrs-bridging &&
+   ! systemctl show simrs-bridging -p ExecStart --value | grep -Fq '/opt/simrs-bridging/bridging'; then
+    fail "service simrs-bridging lama masih aktif; hentikan sebelum memasang service baru."
+fi
 
 XML_SOURCE=
 if [ "$#" -eq 1 ]; then
     [ -f "$1" ] || fail "database.xml tidak ditemukan: $1"
     XML_SOURCE=$(readlink -f -- "$1")
+elif [ ! -f "$CONFIG_FILE" ] && [ -f "$SCRIPT_DIR/database.xml" ]; then
+    XML_SOURCE=$(readlink -f -- "$SCRIPT_DIR/database.xml")
 fi
 
 getent group bridging >/dev/null 2>&1 || groupadd --system bridging
@@ -54,11 +64,11 @@ if [ -n "$XML_SOURCE" ]; then
 elif [ -f "$CONFIG_FILE" ]; then
     CANDIDATE_CONFIG=$CONFIG_FILE
 else
-    fail "pemasangan pertama memerlukan database.xml: sudo sh pasang-rust.sh /path/database.xml"
+    fail "letakkan database.xml di folder skrip atau berikan path: sudo sh pasang-rust.sh /path/database.xml"
 fi
 
 # Extra settings shared with the service, e.g. SIMRS_DB_TLS.
-[ ! -r /etc/default/simrs-bridging-rust ] || . /etc/default/simrs-bridging-rust
+[ ! -r /etc/default/simrs-bridging ] || . /etc/default/simrs-bridging
 
 # Validate the candidate XML and database connection before replacing a working config or restarting.
 check() {
@@ -80,41 +90,33 @@ fi
 install -m 755 "$SCRIPT_DIR/bridging" "$APP_DIR/bridging.new"
 mv -f "$APP_DIR/bridging.new" "$APP_DIR/bridging"
 
-install -m 644 "$SCRIPT_DIR/simrs-bridging-rust.service" "$UNIT_FILE.new"
+install -m 644 "$SCRIPT_DIR/simrs-bridging.service" "$UNIT_FILE.new"
 mv -f "$UNIT_FILE.new" "$UNIT_FILE"
 
-cat > /usr/local/bin/bridging-rust <<'EOF'
+cat > /usr/local/bin/simrs-bridging <<'EOF'
 #!/bin/sh
-[ ! -r /etc/default/simrs-bridging-rust ] || . /etc/default/simrs-bridging-rust
+[ ! -r /etc/default/simrs-bridging ] || . /etc/default/simrs-bridging
 exec sudo -u bridging env \
   SIMRS_DB_TLS="${SIMRS_DB_TLS:-}" \
   SIMRS_DB_TLS_CA="${SIMRS_DB_TLS_CA:-}" \
   SIMRS_DICOM_SEND_MODE="${SIMRS_DICOM_SEND_MODE:-direct}" \
-  SIMRS_KHANZA_XML=/etc/simrs-bridging-rust/database.xml \
-  SIMRS_BRIDGING_DATA=/var/lib/simrs-bridging-rust \
+  SIMRS_KHANZA_XML=/etc/simrs-bridging/database.xml \
+  SIMRS_BRIDGING_DATA=/var/lib/simrs-bridging-baru \
   TZ=Asia/Jakarta \
-  /opt/simrs-bridging-rust/bridging "$@"
+  /opt/simrs-bridging/bridging "$@"
 EOF
-chmod 755 /usr/local/bin/bridging-rust
+chmod 755 /usr/local/bin/simrs-bridging
 
 systemctl daemon-reload
-if systemctl is-active --quiet simrs-bridging-rust; then
-    systemctl restart simrs-bridging-rust
-    echo "Binary Rust diperbarui; service dimulai ulang. Pantau: sudo journalctl -u simrs-bridging-rust -f"
+if systemctl is-active --quiet simrs-bridging; then
+    systemctl restart simrs-bridging
+    echo "Binary Rust diperbarui; service dimulai ulang. Pantau: sudo journalctl -u simrs-bridging -f -o cat"
 else
     echo "Rust bridge terpasang dan pemeriksaan database berhasil. Service belum dinyalakan."
-    if [ -d /var/lib/simrs-bridging ]; then
-        echo "Bridging lama (.NET) ada di komputer ini. Saat cutover terjadwal, jalankan berurutan:"
-        echo "  1. sudo systemctl disable --now simrs-bridging"
-        echo "  2. sudo bridging-rust pindah-riwayat /var/lib/simrs-bridging"
-        echo "  3. sudo bridging-rust modul nyalakan NAMA   (untuk modul selain SATUSEHAT)"
-        echo "  4. sudo systemctl enable --now simrs-bridging-rust"
-    else
-        echo "Atur modul bila perlu, lalu jalankan: sudo systemctl enable --now simrs-bridging-rust"
-    fi
+    echo "Atur modul bila perlu, lalu jalankan: sudo systemctl enable --now simrs-bridging"
 fi
 echo
-/usr/local/bin/bridging-rust modul || echo "Pengaturan modul tidak terbaca."
+/usr/local/bin/simrs-bridging modul || echo "Pengaturan modul tidak terbaca."
 if [ -n "$XML_SOURCE" ]; then
     echo "database.xml disalin ke $CONFIG_FILE dengan izin terbatas; hapus salinan sumber jika sudah tidak diperlukan."
 fi

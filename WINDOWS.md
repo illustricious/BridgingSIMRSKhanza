@@ -14,6 +14,6 @@ Sebelum klik, hentikan pengirim Khanza/.NET untuk modul yang sama. SATUSEHAT men
 .\BridgingSIMRSKhanza.exe --config 'D:\Khanza\setting\database.xml' jalan
 ```
 
-Ctrl+C meminta penghentian tertib; jangan langsung menutup console atau mematikan proses saat kiriman berjalan. Data default di %USERPROFILE%\.config\SimrsGramedikaRadiologi; SIMRS_BRIDGING_DATA menggantinya. Cadangkan jurnal, lindungi XML dan folder data. TLS database diatur lewat SIMRS_DB_TLS=wajib dan SIMRS_DB_TLS_CA; bawaan tanpa TLS.
+Ctrl+C meminta penghentian tertib; jangan langsung menutup console atau mematikan proses saat kiriman berjalan. Data default di %USERPROFILE%\.config\SimrsBridging; SIMRS_BRIDGING_DATA menggantinya. Cadangkan jurnal, lindungi XML dan folder data. TLS database diatur lewat SIMRS_DB_TLS=wajib dan SIMRS_DB_TLS_CA; bawaan tanpa TLS.
 
 Error startup tanpa argumen ditahan sampai Enter. Jika koneksi database/API gagal saat putaran berjalan, pesan dicatat dan putaran dicoba lagi. Lihat README dan docs/AUDIT.md untuk pemulihan data ditahan dan batas pengujian.

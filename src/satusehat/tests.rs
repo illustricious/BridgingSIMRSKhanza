@@ -19,6 +19,64 @@ fn rate_limit_waits_grow_and_follow_retry_after() {
     assert_eq!(limit_wait(0, Some(date), now), Some(45));
 }
 
+#[test]
+fn search_after_creating_service_request_does_not_reuse_a_missing_result() {
+    let mut created = false;
+    let (base, log) = serve(move |method, path, _| match (method, path) {
+        ("GET", p) if p.starts_with("/ServiceRequest?") => {
+            if created {
+                answer(200, json!({"entry":[{"resource":{"id":"sr-1"}}]}))
+            } else {
+                answer(200, json!({"entry":[]}))
+            }
+        }
+        ("POST", "/ServiceRequest") => {
+            created = true;
+            answer(201, json!({"id":"sr-1"}))
+        }
+        _ => answer(500, json!({})),
+    });
+    let mut api = Api::for_test(&base);
+    assert_eq!(
+        api.lookup_acsn("ServiceRequest", "org", "123").unwrap(),
+        None
+    );
+    assert_eq!(
+        api.request("POST", "/ServiceRequest", Some(&json!({})))
+            .unwrap()
+            .0,
+        201
+    );
+    assert_eq!(
+        api.lookup_acsn("ServiceRequest", "org", "123")
+            .unwrap()
+            .as_deref(),
+        Some("sr-1")
+    );
+    assert_eq!(
+        log.lock()
+            .unwrap()
+            .iter()
+            .filter(|r| r.starts_with("GET /ServiceRequest?"))
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn ambiguous_identifier_is_an_error_not_an_absent_resource() {
+    let (base, _) = serve(|_, _, _| {
+        answer(
+            200,
+            json!({"entry":[
+                {"resource":{"id":"one"}}, {"resource":{"id":"two"}}
+            ]}),
+        )
+    });
+    let mut api = Api::for_test(&base);
+    assert!(api.lookup_acsn("ServiceRequest", "org", "123").is_err());
+}
+
 fn visit(no_rawat: &str) -> Visit {
     Visit {
         no_rawat: no_rawat.into(),
@@ -66,7 +124,7 @@ fn rejected_encounter_does_not_stop_the_others() {
 fn reads_net_encounter_history() {
     let history = journal(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/migrate/contoh-net/riwayat-encounter.jsonl"
+        "/src/test-fixtures/riwayat-encounter.jsonl"
     )))
     .unwrap();
     let rejected = &history["UJI/ENC/1"];

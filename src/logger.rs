@@ -1,4 +1,4 @@
-//! Tampilan log operator. Pewarnaan hanya dipakai pada terminal interaktif.
+//! Tampilan log operator; systemd dapat mengaktifkan warna untuk journalctl -o cat.
 use std::io::{self, IsTerminal, Write};
 
 pub(crate) fn write(error: bool, source: &str, message: std::fmt::Arguments<'_>) {
@@ -32,11 +32,13 @@ pub(crate) fn write(error: bool, source: &str, message: std::fmt::Arguments<'_>)
     } else {
         Box::new(io::stdout().lock())
     };
-    let colored = if error {
-        io::stderr().is_terminal()
-    } else {
-        io::stdout().is_terminal()
-    } && std::env::var_os("NO_COLOR").is_none();
+    let colored = (std::env::var_os("SIMRS_LOG_COLOR").is_some_and(|v| v == "1")
+        || if error {
+            io::stderr().is_terminal()
+        } else {
+            io::stdout().is_terminal()
+        })
+        && std::env::var_os("NO_COLOR").is_none();
     let module_color = match module {
         "ANTREAN" => "34",
         "APLICARE" => "35",
