@@ -1,0 +1,177 @@
+# Kamus mapping radiologi: nama pemeriksaan -> kode LOINC. Pemisah kolom: TAB.
+# Dipakai hanya untuk pemeriksaan yang BELUM punya mapping. Baris dengan kode kosong dilewati.
+# Sumber: perbaiki-mapping-radiologi-terisi.sql. Kode perlu dikonfirmasi radiolog / panduan SATUSEHAT.
+# nama	kode	display	kelompok
+ABDOMEN 2 POSISI	37636-8	XR Abdomen Views	Abdomen (BNO)
+ABDOMEN 2 POSISIS	37636-8	XR Abdomen Views	Abdomen (BNO)
+ABDOMEN 3 POSISI	37636-8	XR Abdomen Views	Abdomen (BNO)
+ABDOMEN 3 POSISI ANAK	37636-8	XR Abdomen Views	Abdomen (BNO)
+ABDOMEN 3 POSISI DEWASA	37636-8	XR Abdomen Views	Abdomen (BNO)
+ABDOMEN 3 POSISIS	37636-8	XR Abdomen Views	Abdomen (BNO)
+ABDOMEN/BNO (ANAK)	37636-8	XR Abdomen Views	Abdomen (BNO)
+ABDOMEN/BNO DEWASA	37636-8	XR Abdomen Views	Abdomen (BNO)
+ANKLE JOINT	24541-5	XR Ankle Views	Ankle
+ANKLE JOINT 3 POSISI	24541-5	XR Ankle Views	Ankle
+ANKLE JOINT AP DAN LATERAL	24541-5	XR Ankle Views	Ankle
+ANTEBRACHII			Antebrachii (lengan bawah)
+ANTERBRACHII AP DAN LATERAL			Antebrachii (lengan bawah)
+APENDICOGRAM			Apendikogram
+BNO IVP			IVP (BNO-IVP)
+BNO-IVP			IVP (BNO-IVP)
+BNO/ABDOMEN	37636-8	XR Abdomen Views	Abdomen (BNO)
+CALCANEUS AXIAL DAN LATERAL	24612-4	XR Calcaneus Views	Calcaneus
+CERVICAL AP ATAU L	24946-6	XR Cervical spine Views	Tulang belakang servikal
+CERVICAL AP DAN L	24946-6	XR Cervical spine Views	Tulang belakang servikal
+CERVICAL AP,L,OBG KA/KI	24946-6	XR Cervical spine Views	Tulang belakang servikal
+CERVICAL AP/LAT	24946-6	XR Cervical spine Views	Tulang belakang servikal
+CERVICAL,AP,L,OBG KA DAN KI	24946-6	XR Cervical spine Views	Tulang belakang servikal
+CLAVICULA	24664-5	XR Clavicle Views	Clavicula
+CLAVICULA 25 DERAJAT CRANIAL	24664-5	XR Clavicle Views	Clavicula
+COCCYX	30883-3	XR Coccyx Views	Coccyx
+CRURIS	25011-8	XR Tibia and Fibula Views	Cruris (tungkai bawah)
+CRURIS AP DAN LATERAL	25011-8	XR Tibia and Fibula Views	Cruris (tungkai bawah)
+CT SCAN KEPALA	24725-4	CT Head	CT scan kepala
+CYSTOGRAFI			Sistografi/uretrosistografi
+ELBOW JOINT	24676-9	XR Elbow Views	Elbow (siku)
+ELBOW JOINT AP DAN LATERAL	24676-9	XR Elbow Views	Elbow (siku)
+FEMUR	24704-9	XR Femur Views	Femur
+GENU	28565-0	XR Knee Views	Genu (lutut)
+GENU D/S	28565-0	XR Knee Views	Genu (lutut)
+HIP JOINT	24762-7	XR Hip Views	Hip (panggul sendi)
+HUMERUS	28567-6	XR Humerus Views	Humerus
+HUMERUS AP DAN LATERAL	28567-6	XR Humerus Views	Humerus
+KEPALA 3 POSISI	28564-3	XR Skull Views	Kepala (skull)
+KNEE JOINT AP DAN LATERAL	28565-0	XR Knee Views	Genu (lutut)
+KNEE JOINT BILATERAL AP	28565-0	XR Knee Views	Genu (lutut)
+KNEE JOINT BILATERAL AP DAN LATERAL	28565-0	XR Knee Views	Genu (lutut)
+LUMBAL AP ATAU LAT	24972-2	XR Lumbar spine Views	Tulang belakang lumbal
+LUMBAL AP DAN LAT	24972-2	XR Lumbar spine Views	Tulang belakang lumbal
+LUMBAL AP,L,OBG KA DAN  KI	24972-2	XR Lumbar spine Views	Tulang belakang lumbal
+LUMBAL AP,L,OBG KA/ KI	24972-2	XR Lumbar spine Views	Tulang belakang lumbal
+LUMBO SACRAL AP ATAU L			Tulang belakang lumbosakral
+LUMBO SACRAL AP DAN LAT			Tulang belakang lumbosakral
+LUMBO SACRAL AP, L.OBG KA/KI			Tulang belakang lumbosakral
+LUMBO SACRAL AP,L,OBG KA DAN KI			Tulang belakang lumbosakral
+LUMBOSACRAL AP/LAT			Tulang belakang lumbosakral
+MANDIBULLA AP	24829-4	XR Mandible Views	Mandibula
+MANDIBULLA AP DAN OB	24829-4	XR Mandible Views	Mandibula
+MANUS	28582-5	XR Hand Views	Manus (tangan)
+MANUS BILATERAL PA DAN OBLIQUE	28582-5	XR Hand Views	Manus (tangan)
+MANUS BILATERAL PA/OBLIQUE	28582-5	XR Hand Views	Manus (tangan)
+MANUS PA DAN LATERAL	28582-5	XR Hand Views	Manus (tangan)
+MANUS PA DAN OBLIQUE	28582-5	XR Hand Views	Manus (tangan)
+MASTOID D/S			Mastoid
+NASAL BONE	24834-4	XR Nasal bones Views	Nasal bone
+OESOPAGOGRAFI			Esofagografi
+OMD			OMD (esofagus-lambung-duodenum)
+PEDIS	24709-8	XR Foot Views	Pedis (kaki)
+PEDIS AP DAN OBLIQUE	24709-8	XR Foot Views	Pedis (kaki)
+PELVIS	28561-9	XR Pelvis Views	Pelvis
+RONTGEN BNO DUA POSISI RS PANTI NUGROHO	37636-8	XR Abdomen Views	Abdomen (BNO)
+RONTGEN BNO SATU POSISI RS PANTI NUGROHO	37636-8	XR Abdomen Views	Abdomen (BNO)
+RONTGEN BNO TIGA POSISI RS PANTI NUGROHO	37636-8	XR Abdomen Views	Abdomen (BNO)
+RONTGEN EKTREMITAS RS PANTI NUGROHO			Ekstremitas tidak spesifik (perlu keputusan)
+RONTGEN THORAX RS PANTI NUGROHO			Toraks (dada)
+SACRUM	24665-2	XR Sacrum and Coccyx Views	Sacrum
+SCAPULA	24903-7	XR Scapula Views	Scapula
+SHOULDER	24909-4	XR Shoulder Views	Shoulder (bahu)
+SHOULDER JOIN TRAUMA SKRIS	24909-4	XR Shoulder Views	Shoulder (bahu)
+SKULL 1 POSISI	28564-3	XR Skull Views	Kepala (skull)
+SKULL AP ATAU LAT	28564-3	XR Skull Views	Kepala (skull)
+SKULL AP DAN LAT	28564-3	XR Skull Views	Kepala (skull)
+SKULL AP/LAT	28564-3	XR Skull Views	Kepala (skull)
+SPN	24916-9	XR Sinuses Views	Sinus paranasal (SPN/Water)
+THEROCAL AP ATAU L	24983-9	XR Thoracic spine Views	Tulang belakang torakal
+THEROCAL AP DAN L	24983-9	XR Thoracic spine Views	Tulang belakang torakal
+THEROCAL AP,L,OBG KA DAN  KI	24983-9	XR Thoracic spine Views	Tulang belakang torakal
+THEROCAL AP,L,OBG KA/ KI	24983-9	XR Thoracic spine Views	Tulang belakang torakal
+THORACAL AP/LAT	24983-9	XR Thoracic spine Views	Tulang belakang torakal
+THORAX ANAK AP			Toraks (dada)
+THORAX ANAK AP,L,1/2 DUDUK			Toraks (dada)
+THORAX ANAK PA			Toraks (dada)
+THORAX ANAK PA DAN LATERAL			Toraks (dada)
+THORAX ANAK PA/AP			Toraks (dada)
+THORAX AP/LAT			Toraks (dada)
+THORAX AP/PA			Toraks (dada)
+THORAX DEWASA AP			Toraks (dada)
+THORAX DEWASA AP/PA			Toraks (dada)
+THORAX DEWASA PA			Toraks (dada)
+THORAX DEWASA PA/AP			Toraks (dada)
+THORAX LATERAL			Toraks (dada)
+THORAX PA DAN LAT			Toraks (dada)
+THORAX PA DAN LATERAL			Toraks (dada)
+THORAX PA,1,2,1/2 DUDUK			Toraks (dada)
+THORAXCO LUMBAL AP,L,OBG KA DAN KI	42692-4	XR Thoracic and lumbar spine Views	Tulang belakang torakolumbal
+THORAXCO LUMBAL AP,L,OBG KA/KI	42692-4	XR Thoracic and lumbar spine Views	Tulang belakang torakolumbal
+THORAXCO LUMBSL AP ATAU L	42692-4	XR Thoracic and lumbar spine Views	Tulang belakang torakolumbal
+THORAXCO LUMBSL AP DAN LAT	42692-4	XR Thoracic and lumbar spine Views	Tulang belakang torakolumbal
+URETROCYTOGRAFI			Sistografi/uretrosistografi
+URETROGRAFI			Uretrografi
+USG ABDOMEN	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN 1 WRN	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN 2 WRN	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN LOWER (BPJS)	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN LOWER (UMUM)	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN LOWER(UMUM)	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN UPPER (BPJS)	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN UPPER (UMUM)	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN UPPER LOWE BPJS	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN WHOLE (BPJS)	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN WHOLE (UMUM)	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN WOLE (BPJS)	24558-9	US Abdomen	USG abdomen
+USG ABDOMEN WOLE (UMUM)	24558-9	US Abdomen	USG abdomen
+USG EKSTRIMITAS	24693-4	US Extremity	USG ekstremitas/muskuloskeletal
+USG EKSTRIMITAS 1 WRN	24693-4	US Extremity	USG ekstremitas/muskuloskeletal
+USG EKSTRIMITAS 2 WRN	24693-4	US Extremity	USG ekstremitas/muskuloskeletal
+USG EKSTRIMITAS 3 WRN	24693-4	US Extremity	USG ekstremitas/muskuloskeletal
+USG EKSTRIMITAS 5 WRN	24693-4	US Extremity	USG ekstremitas/muskuloskeletal
+USG FASKULAR DOPLER (BPJS)			USG doppler vaskuler
+USG FASKULAR DOPLER (UMUM)			USG doppler vaskuler
+USG INGUINAL (BPJS)			USG inguinal
+USG INGUINAL (UMUM)			USG inguinal
+USG KEPALA	24731-2	US Head	USG kepala (bayi)
+USG KEPALA BAYI (BPJS)	24731-2	US Head	USG kepala (bayi)
+USG KEPALA BAYI (UMUM)	24731-2	US Head	USG kepala (bayi)
+USG LEHER (BPJS)	24842-7	US Neck	USG tiroid/leher
+USG LEHER (UMUM)	24842-7	US Neck	USG tiroid/leher
+USG MAMAE (BPJS)	24601-7	US Breast	USG payudara
+USG MAMAE (UMUM)	24601-7	US Breast	USG payudara
+USG MAMMAE	24601-7	US Breast	USG payudara
+USG MAMMAE (BPJS)	24601-7	US Breast	USG payudara
+USG MAMMAE (UMUM)	24601-7	US Breast	USG payudara
+USG MAMMAE 1 WRN	24601-7	US Breast	USG payudara
+USG MAMMAE 2 WRN	24601-7	US Breast	USG payudara
+USG MUSKULOSKELETAL (BPJS)	24693-4	US Extremity	USG ekstremitas/muskuloskeletal
+USG MUSKULOSKELETAL (UMUM)	24693-4	US Extremity	USG ekstremitas/muskuloskeletal
+USG MUSKULOSKELETAL PER REGIO (BPJS)	24693-4	US Extremity	USG ekstremitas/muskuloskeletal
+USG MUSKULOSKELETAL PER REGIO (UMUM)	24693-4	US Extremity	USG ekstremitas/muskuloskeletal
+USG TESTIS			USG testis/skrotum
+USG TESTIS (BPJS)			USG testis/skrotum
+USG TESTIS (UMUM)			USG testis/skrotum
+USG TESTIS 1 WRN			USG testis/skrotum
+USG TESTIS 2 WRN			USG testis/skrotum
+USG TESTIS 3 WRN			USG testis/skrotum
+USG THORAX	24630-6	US Chest	USG toraks
+USG THORAX (BPJS)	24630-6	US Chest	USG toraks
+USG THORAX (UMUM)	24630-6	US Chest	USG toraks
+USG THORAX 1 WRN	24630-6	US Chest	USG toraks
+USG THORAX 2 WRN	24630-6	US Chest	USG toraks
+USG THYROID	24842-7	US Neck	USG tiroid/leher
+USG THYROID (BPJS)	24842-7	US Neck	USG tiroid/leher
+USG THYROID (UMUM)	24842-7	US Neck	USG tiroid/leher
+USG THYROID 1 WRN	24842-7	US Neck	USG tiroid/leher
+USG THYROID 2 WRN	24842-7	US Neck	USG tiroid/leher
+USG TIROID (BPJS)	24842-7	US Neck	USG tiroid/leher
+USG TIROID (UMUM)	24842-7	US Neck	USG tiroid/leher
+USG TRANSVAGINAL (BPJS)	24677-7	US Pelvis transvaginal	USG transvaginal
+USG TRANSVAGINAL (UMUM)	24677-7	US Pelvis transvaginal	USG transvaginal
+USG UPPER LOWER	24558-9	US Abdomen	USG abdomen
+USG UPPER LOWER (BPJS)	24558-9	US Abdomen	USG abdomen
+USG UPPER LOWER (UMUM)	24558-9	US Abdomen	USG abdomen
+USG UPPER LOWER ABDOMEN	24558-9	US Abdomen	USG abdomen
+USG UPPER LOWERABDOMEN	24558-9	US Abdomen	USG abdomen
+USG VASKULER DOPLER PER SYSTEM (BPJS)			USG doppler vaskuler
+USG VASKULER DOPLER PER SYSTEM (UMUM)			USG doppler vaskuler
+WATER"S	24916-9	XR Sinuses Views	Sinus paranasal (SPN/Water)
+WRIST JOINT	24619-9	XR Wrist Views	Wrist (pergelangan tangan)
+WRIST JOINT AP DAN LATERAL	24619-9	XR Wrist Views	Wrist (pergelangan tangan)

@@ -1,0 +1,29 @@
+[package]
+name = "bridging-rust"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+aes = "0.9.4"
+anyhow = "1.0.104"
+base64 = "0.22.1"
+chrono = { version = "0.4.45", features = ["serde"] }
+chrono-tz = "0.10.4"
+hmac = "0.13.0"
+quick-xml = "0.41.0"
+serde_json = "1.0.154"
+sha2 = "0.11.1"
+tempfile = "3.27.0"
+serde = { version = "1.0.229", features = ["derive"] }
+ureq = { version = "2.12.1", default-features = false, features = ["tls", "json"] }
+url = "2.5.8"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

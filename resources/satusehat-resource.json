@@ -1,0 +1,3797 @@
+[
+ {
+  "name": "medication",
+  "group": "Obat",
+  "stage": 1,
+  "label": "Data obat",
+  "title": "Data obat {obat_display}",
+  "table": "satu_sehat_medication",
+  "idColumn": "id_medication",
+  "existing": "id_medication",
+  "keys": [
+   [
+    "kode_brng",
+    "kode_brng"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select x.no_rawat as ss_rawat, m.kode_brng, m.obat_code, m.obat_system, m.obat_display, m.form_code, m.form_system, m.form_display, d.status, ifnull(s.id_medication,'') as id_medication from (select ro.no_rawat, rd.kode_brng from resep_obat ro inner join resep_dokter rd on rd.no_resep=ro.no_resep where ro.no_rawat in (/*DAFTAR*/) union select ro.no_rawat, rr.kode_brng from resep_obat ro inner join resep_dokter_racikan_detail rr on rr.no_resep=ro.no_resep where ro.no_rawat in (/*DAFTAR*/) union select dp.no_rawat, dp.kode_brng from detail_pemberian_obat dp where dp.no_rawat in (/*DAFTAR*/)) x inner join satu_sehat_mapping_obat m on m.kode_brng=x.kode_brng inner join databarang d on d.kode_brng=m.kode_brng left join satu_sehat_medication s on s.kode_brng=m.kode_brng",
+  "template": {
+   "resourceType": "Medication",
+   "meta": {
+    "profile": [
+     "https://fhir.kemkes.go.id/r4/StructureDefinition/Medication"
+    ]
+   },
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/medication/{{org}}",
+     "use": "official",
+     "value": "{{kode_brng}}"
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{obat_system}}",
+      "code": "{{obat_code}}",
+      "display": "{{obat_display}}"
+     }
+    ]
+   },
+   "status": "{{@status_obat}}",
+   "form": {
+    "coding": [
+     {
+      "system": "{{form_system}}",
+      "code": "{{form_code}}",
+      "display": "{{form_display}}"
+     }
+    ]
+   },
+   "extension": [
+    {
+     "url": "https://fhir.kemkes.go.id/r4/StructureDefinition/MedicationType",
+     "valueCodeableConcept": {
+      "coding": [
+       {
+        "system": "http://terminology.kemkes.go.id/CodeSystem/medication-type",
+        "code": "NC",
+        "display": "Non-compound"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "required": [
+   "obat_system",
+   "obat_code",
+   "form_system",
+   "form_code"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "imunisasi-1",
+  "group": "Imunisasi",
+  "stage": 1,
+  "label": "Imunisasi",
+  "title": "{vaksin_display} · {tgl_perawatan}",
+  "table": "satu_sehat_immunization",
+  "idColumn": "id_immunization",
+  "existing": "id_immunization",
+  "keys": [
+   [
+    "no_rawat",
+    "no_rawat"
+   ],
+   [
+    "tgl_perawatan",
+    "tgl_perawatan"
+   ],
+   [
+    "jam",
+    "jam"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ],
+   [
+    "no_batch",
+    "no_batch"
+   ],
+   [
+    "no_faktur",
+    "no_faktur"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,pasien.no_ktp,satu_sehat_encounter.id_encounter,satu_sehat_mapping_vaksin.vaksin_code,satu_sehat_mapping_vaksin.vaksin_system,satu_sehat_mapping_vaksin.kode_brng,satu_sehat_mapping_vaksin.vaksin_display,satu_sehat_mapping_vaksin.route_code,satu_sehat_mapping_vaksin.route_system,satu_sehat_mapping_vaksin.route_display,satu_sehat_mapping_vaksin.dose_quantity_code,satu_sehat_mapping_vaksin.dose_quantity_system,satu_sehat_mapping_vaksin.dose_quantity_unit,detail_pemberian_obat.no_batch,detail_pemberian_obat.tgl_perawatan,detail_pemberian_obat.jam,detail_pemberian_obat.jml,aturan_pakai.aturan,satu_sehat_mapping_lokasi_ralan.id_lokasi_satusehat,poliklinik.nm_poli,pegawai.no_ktp as ktppraktisi,ifnull(satu_sehat_immunization.id_immunization,'') as id_immunization,detail_pemberian_obat.no_faktur,(select b.tgl_kadaluarsa from data_batch b where b.no_batch=detail_pemberian_obat.no_batch and b.kode_brng=detail_pemberian_obat.kode_brng and b.no_faktur=detail_pemberian_obat.no_faktur limit 1) as tgl_kadaluarsa from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join detail_pemberian_obat on detail_pemberian_obat.no_rawat=reg_periksa.no_rawat inner join satu_sehat_mapping_vaksin on satu_sehat_mapping_vaksin.kode_brng=detail_pemberian_obat.kode_brng inner join aturan_pakai on aturan_pakai.tgl_perawatan=detail_pemberian_obat.tgl_perawatan and aturan_pakai.jam=detail_pemberian_obat.jam and aturan_pakai.no_rawat=detail_pemberian_obat.no_rawat and aturan_pakai.kode_brng=detail_pemberian_obat.kode_brng inner join satu_sehat_mapping_lokasi_ralan on satu_sehat_mapping_lokasi_ralan.kd_poli=reg_periksa.kd_poli inner join poliklinik on poliklinik.kd_poli=satu_sehat_mapping_lokasi_ralan.kd_poli inner join pegawai on reg_periksa.kd_dokter=pegawai.nik left join satu_sehat_immunization on satu_sehat_immunization.no_rawat=detail_pemberian_obat.no_rawat and satu_sehat_immunization.tgl_perawatan=detail_pemberian_obat.tgl_perawatan and satu_sehat_immunization.jam=detail_pemberian_obat.jam and satu_sehat_immunization.kode_brng=detail_pemberian_obat.kode_brng and satu_sehat_immunization.no_batch=detail_pemberian_obat.no_batch and satu_sehat_immunization.no_faktur=detail_pemberian_obat.no_faktur where detail_pemberian_obat.no_batch<>'' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Immunization",
+   "status": "completed",
+   "vaccineCode": {
+    "coding": [
+     {
+      "system": "{{vaksin_system}}",
+      "code": "{{vaksin_code}}",
+      "display": "{{vaksin_display}}"
+     }
+    ]
+   },
+   "patient": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "occurrenceDateTime": "{{waktu:tgl_perawatan:jam}}",
+   "expirationDate": "{{tgl_kadaluarsa}}",
+   "recorded": "{{waktu:tgl_perawatan:jam}}",
+   "primarySource": true,
+   "location": {
+    "reference": "Location/{{id_lokasi_satusehat}}",
+    "display": "{{nm_poli}}"
+   },
+   "lotNumber": "{{no_batch}}",
+   "route": {
+    "coding": [
+     {
+      "system": "{{route_system}}",
+      "code": "{{route_code}}",
+      "display": "{{route_display}}"
+     }
+    ]
+   },
+   "doseQuantity": {
+    "value": "{{#jml}}",
+    "unit": "{{dose_quantity_unit}}",
+    "system": "{{dose_quantity_system}}",
+    "code": "{{dose_quantity_code}}"
+   },
+   "performer": [
+    {
+     "function": {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0443",
+        "code": "AP",
+        "display": "Administering Provider"
+       }
+      ]
+     },
+     "actor": {
+      "reference": "Practitioner/{{practitioner}}"
+     }
+    }
+   ],
+   "reasonCode": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.kemkes.go.id/CodeSystem/immunization-reason",
+       "code": "IM-Program",
+       "display": "Imunisasi Program"
+      }
+     ]
+    }
+   ],
+   "protocolApplied": [
+    {
+     "doseNumberPositiveInt": "{{#@dosis_ke}}"
+    }
+   ]
+  },
+  "required": [
+   "vaksin_system",
+   "vaksin_code",
+   "tgl_perawatan",
+   "jam",
+   "id_lokasi_satusehat",
+   "route_system",
+   "route_code",
+   "dose_quantity_system",
+   "dose_quantity_code"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "diet-dan-gizi-1",
+  "group": "Diet",
+  "stage": 1,
+  "label": "Diet dan gizi",
+  "title": "{instruksi} · {tanggal}",
+  "table": "satu_sehat_diet",
+  "idColumn": "id_diet",
+  "existing": "satu_sehat_diet",
+  "keys": [
+   [
+    "no_rawat",
+    "no_rawat"
+   ],
+   [
+    "tanggal",
+    "tanggal"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,satu_sehat_encounter.id_encounter,catatan_adime_gizi.instruksi,pegawai.nama,pegawai.no_ktp as ktppraktisi,catatan_adime_gizi.tanggal,ifnull(satu_sehat_diet.id_diet,'') as satu_sehat_diet from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join catatan_adime_gizi on catatan_adime_gizi.no_rawat=reg_periksa.no_rawat inner join pegawai on catatan_adime_gizi.nip=pegawai.nik left join satu_sehat_diet on satu_sehat_diet.no_rawat=catatan_adime_gizi.no_rawat and satu_sehat_diet.tanggal=catatan_adime_gizi.tanggal where catatan_adime_gizi.instruksi<>'' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Composition",
+   "identifier": {
+    "system": "http://sys-ids.kemkes.go.id/composition/{{org}}",
+    "value": "{{no_rawat}}"
+   },
+   "status": "final",
+   "type": {
+    "coding": [
+     {
+      "system": "http://loinc.org",
+      "code": "18842-5",
+      "display": "Discharge summary"
+     }
+    ]
+   },
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "LP173421-1",
+       "display": "Report"
+      }
+     ]
+    }
+   ],
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Kunjungan {{nm_pasien}} pada tanggal {{tgl_registrasi}} dengan nomor kunjungan {{no_rawat}}"
+   },
+   "date": "{{waktu:tanggal}}",
+   "author": [
+    {
+     "reference": "Practitioner/{{practitioner}}",
+     "display": "{{nama}}"
+    }
+   ],
+   "title": "Modul Gizi",
+   "custodian": {
+    "reference": "Organization/{{org}}"
+   },
+   "section": [
+    {
+     "code": {
+      "coding": [
+       {
+        "system": "http://loinc.org",
+        "code": "42344-2",
+        "display": "Discharge diet (narrative)"
+       }
+      ]
+     },
+     "text": {
+      "status": "additional",
+      "div": "{{teks:instruksi}}"
+     }
+    }
+   ]
+  },
+  "required": [
+   "tanggal",
+   "instruksi"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "resep-obat-1",
+  "group": "Obat",
+  "stage": 2,
+  "label": "Resep obat",
+  "title": "{obat_display} · resep {no_resep}",
+  "table": "satu_sehat_medicationrequest",
+  "idColumn": "id_medicationrequest",
+  "existing": "id_medicationrequest",
+  "keys": [
+   [
+    "no_resep",
+    "no_resep"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,resep_dokter.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_peresepan,resep_obat.jam_peresepan,resep_dokter.jml,satu_sehat_medication.id_medication,resep_dokter.aturan_pakai,resep_dokter.no_resep,ifnull(satu_sehat_medicationrequest.id_medicationrequest,'') as id_medicationrequest from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat inner join pegawai on resep_obat.kd_dokter=pegawai.nik left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join resep_dokter on resep_dokter.no_resep=resep_obat.no_resep inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=resep_dokter.kode_brng inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationrequest on satu_sehat_medicationrequest.no_resep=resep_dokter.no_resep and satu_sehat_medicationrequest.kode_brng=resep_dokter.kode_brng where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationRequest",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}"
+    },
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription-item/{{org}}",
+     "use": "official",
+     "value": "{{kode_brng}}"
+    }
+   ],
+   "status": "completed",
+   "intent": "order",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+       "code": "outpatient",
+       "display": "Outpatient"
+      }
+     ]
+    }
+   ],
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "authoredOn": "{{waktu:tgl_peresepan:jam_peresepan}}",
+   "requester": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   },
+   "dosageInstruction": [
+    {
+     "sequence": 1,
+     "patientInstruction": "{{aturan_pakai}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ],
+   "dispenseRequest": {
+    "quantity": {
+     "value": "{{#jml}}",
+     "unit": "{{denominator_code}}",
+     "system": "{{denominator_system}}",
+     "code": "{{denominator_code}}"
+    },
+    "performer": {
+     "reference": "Organization/{{org}}"
+    }
+   }
+  },
+  "required": [
+   "id_medication",
+   "tgl_peresepan",
+   "jam_peresepan",
+   "route_system",
+   "route_code",
+   "denominator_system",
+   "denominator_code"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "resep-obat-2",
+  "group": "Obat",
+  "stage": 2,
+  "label": "Resep obat",
+  "title": "{obat_display} · resep {no_resep}",
+  "table": "satu_sehat_medicationrequest",
+  "idColumn": "id_medicationrequest",
+  "existing": "id_medicationrequest",
+  "keys": [
+   [
+    "no_resep",
+    "no_resep"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,resep_dokter.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_peresepan,resep_obat.jam_peresepan,resep_dokter.jml,satu_sehat_medication.id_medication,resep_dokter.aturan_pakai,resep_dokter.no_resep,ifnull(satu_sehat_medicationrequest.id_medicationrequest,'') as id_medicationrequest from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat inner join pegawai on resep_obat.kd_dokter=pegawai.nik left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join resep_dokter on resep_dokter.no_resep=resep_obat.no_resep inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=resep_dokter.kode_brng inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationrequest on satu_sehat_medicationrequest.no_resep=resep_dokter.no_resep and satu_sehat_medicationrequest.kode_brng=resep_dokter.kode_brng where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationRequest",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}"
+    },
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription-item/{{org}}",
+     "use": "official",
+     "value": "{{kode_brng}}"
+    }
+   ],
+   "status": "completed",
+   "intent": "order",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+       "code": "inpatient",
+       "display": "Inpatient"
+      }
+     ]
+    }
+   ],
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "authoredOn": "{{waktu:tgl_peresepan:jam_peresepan}}",
+   "requester": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   },
+   "dosageInstruction": [
+    {
+     "sequence": 1,
+     "patientInstruction": "{{aturan_pakai}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ],
+   "dispenseRequest": {
+    "quantity": {
+     "value": "{{#jml}}",
+     "unit": "{{denominator_code}}",
+     "system": "{{denominator_system}}",
+     "code": "{{denominator_code}}"
+    },
+    "performer": {
+     "reference": "Organization/{{org}}"
+    }
+   }
+  },
+  "required": [
+   "id_medication",
+   "tgl_peresepan",
+   "jam_peresepan",
+   "route_system",
+   "route_code",
+   "denominator_system",
+   "denominator_code"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "resep-obat-3",
+  "group": "Obat",
+  "stage": 2,
+  "label": "Resep obat",
+  "title": "{obat_display} · resep {no_resep}",
+  "table": "satu_sehat_medicationrequest_racikan",
+  "idColumn": "id_medicationrequest",
+  "existing": "id_medicationrequest",
+  "keys": [
+   [
+    "no_resep",
+    "no_resep"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ],
+   [
+    "no_racik",
+    "no_racik"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,resep_dokter_racikan_detail.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_peresepan,resep_obat.jam_peresepan,resep_dokter_racikan_detail.jml,satu_sehat_medication.id_medication,resep_dokter_racikan.aturan_pakai,resep_dokter_racikan.no_resep,ifnull(satu_sehat_medicationrequest_racikan.id_medicationrequest,'') as id_medicationrequest, resep_dokter_racikan_detail.no_racik from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat inner join pegawai on resep_obat.kd_dokter=pegawai.nik left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join resep_dokter_racikan on resep_dokter_racikan.no_resep=resep_obat.no_resep inner join resep_dokter_racikan_detail on resep_dokter_racikan_detail.no_resep=resep_dokter_racikan.no_resep and resep_dokter_racikan_detail.no_racik=resep_dokter_racikan.no_racik inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=resep_dokter_racikan_detail.kode_brng inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationrequest_racikan on satu_sehat_medicationrequest_racikan.no_resep=resep_dokter_racikan_detail.no_resep and satu_sehat_medicationrequest_racikan.kode_brng=resep_dokter_racikan_detail.kode_brng and satu_sehat_medicationrequest_racikan.no_racik=resep_dokter_racikan_detail.no_racik where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationRequest",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}"
+    },
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription-item/{{org}}",
+     "use": "official",
+     "value": "{{kode_brng}}-{{no_racik}}"
+    }
+   ],
+   "status": "completed",
+   "intent": "order",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+       "code": "outpatient",
+       "display": "Outpatient"
+      }
+     ]
+    }
+   ],
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "authoredOn": "{{waktu:tgl_peresepan:jam_peresepan}}",
+   "requester": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   },
+   "dosageInstruction": [
+    {
+     "sequence": 1,
+     "patientInstruction": "{{aturan_pakai}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ],
+   "dispenseRequest": {
+    "quantity": {
+     "value": "{{#jml}}",
+     "unit": "{{denominator_code}}",
+     "system": "{{denominator_system}}",
+     "code": "{{denominator_code}}"
+    },
+    "performer": {
+     "reference": "Organization/{{org}}"
+    }
+   }
+  },
+  "required": [
+   "id_medication",
+   "tgl_peresepan",
+   "jam_peresepan",
+   "route_system",
+   "route_code",
+   "denominator_system",
+   "denominator_code"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "resep-obat-4",
+  "group": "Obat",
+  "stage": 2,
+  "label": "Resep obat",
+  "title": "{obat_display} · resep {no_resep}",
+  "table": "satu_sehat_medicationrequest_racikan",
+  "idColumn": "id_medicationrequest",
+  "existing": "id_medicationrequest",
+  "keys": [
+   [
+    "no_resep",
+    "no_resep"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ],
+   [
+    "no_racik",
+    "no_racik"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,resep_dokter_racikan_detail.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_peresepan,resep_obat.jam_peresepan,resep_dokter_racikan_detail.jml,satu_sehat_medication.id_medication,resep_dokter_racikan.aturan_pakai,resep_dokter_racikan.no_resep,ifnull(satu_sehat_medicationrequest_racikan.id_medicationrequest,'') as id_medicationrequest, resep_dokter_racikan_detail.no_racik from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat inner join pegawai on resep_obat.kd_dokter=pegawai.nik left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join resep_dokter_racikan on resep_dokter_racikan.no_resep=resep_obat.no_resep inner join resep_dokter_racikan_detail on resep_dokter_racikan_detail.no_resep=resep_dokter_racikan.no_resep and resep_dokter_racikan_detail.no_racik=resep_dokter_racikan.no_racik inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=resep_dokter_racikan_detail.kode_brng inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationrequest_racikan on satu_sehat_medicationrequest_racikan.no_resep=resep_dokter_racikan_detail.no_resep and satu_sehat_medicationrequest_racikan.kode_brng=resep_dokter_racikan_detail.kode_brng and satu_sehat_medicationrequest_racikan.no_racik=resep_dokter_racikan_detail.no_racik where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationRequest",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}"
+    },
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription-item/{{org}}",
+     "use": "official",
+     "value": "{{kode_brng}}-{{no_racik}}"
+    }
+   ],
+   "status": "completed",
+   "intent": "order",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+       "code": "inpatient",
+       "display": "Inpatient"
+      }
+     ]
+    }
+   ],
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "authoredOn": "{{waktu:tgl_peresepan:jam_peresepan}}",
+   "requester": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   },
+   "dosageInstruction": [
+    {
+     "sequence": 1,
+     "patientInstruction": "{{aturan_pakai}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ],
+   "dispenseRequest": {
+    "quantity": {
+     "value": "{{#jml}}",
+     "unit": "{{denominator_code}}",
+     "system": "{{denominator_system}}",
+     "code": "{{denominator_code}}"
+    },
+    "performer": {
+     "reference": "Organization/{{org}}"
+    }
+   }
+  },
+  "required": [
+   "id_medication",
+   "tgl_peresepan",
+   "jam_peresepan",
+   "route_system",
+   "route_code",
+   "denominator_system",
+   "denominator_code"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "penyerahan-obat-1",
+  "group": "Obat",
+  "stage": 3,
+  "label": "Penyerahan obat",
+  "title": "Diserahkan: {obat_display} · {tgl_perawatan}",
+  "table": "satu_sehat_medicationdispense",
+  "idColumn": "id_medicationdispanse",
+  "existing": "id_medicationdispanse",
+  "keys": [
+   [
+    "no_rawat",
+    "no_rawat"
+   ],
+   [
+    "tgl_perawatan",
+    "tgl_perawatan"
+   ],
+   [
+    "jam",
+    "jam"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ],
+   [
+    "no_batch",
+    "no_batch"
+   ],
+   [
+    "no_faktur",
+    "no_faktur"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,detail_pemberian_obat.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_peresepan,resep_obat.jam_peresepan,detail_pemberian_obat.jml,satu_sehat_medication.id_medication,aturan_pakai.aturan,resep_obat.no_resep,ifnull(satu_sehat_medicationdispense.id_medicationdispanse,'') as id_medicationdispanse,detail_pemberian_obat.no_batch,detail_pemberian_obat.no_faktur,detail_pemberian_obat.tgl_perawatan,detail_pemberian_obat.jam,satu_sehat_mapping_lokasi_depo_farmasi.id_lokasi_satusehat,bangsal.nm_bangsal,(select r.id_medicationrequest from satu_sehat_medicationrequest r where r.no_resep=resep_obat.no_resep and r.kode_brng=detail_pemberian_obat.kode_brng limit 1) as id_request from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat inner join pegawai on resep_obat.kd_dokter=pegawai.nik left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join detail_pemberian_obat on detail_pemberian_obat.no_rawat=resep_obat.no_rawat and detail_pemberian_obat.tgl_perawatan=resep_obat.tgl_perawatan and detail_pemberian_obat.jam=resep_obat.jam inner join aturan_pakai on detail_pemberian_obat.no_rawat=aturan_pakai.no_rawat and detail_pemberian_obat.tgl_perawatan=aturan_pakai.tgl_perawatan and detail_pemberian_obat.jam=aturan_pakai.jam and detail_pemberian_obat.kode_brng=aturan_pakai.kode_brng inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=detail_pemberian_obat.kode_brng inner join bangsal on bangsal.kd_bangsal=detail_pemberian_obat.kd_bangsal inner join satu_sehat_mapping_lokasi_depo_farmasi on satu_sehat_mapping_lokasi_depo_farmasi.kd_bangsal=bangsal.kd_bangsal inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationdispense on satu_sehat_medicationdispense.no_rawat=detail_pemberian_obat.no_rawat and satu_sehat_medicationdispense.tgl_perawatan=detail_pemberian_obat.tgl_perawatan and satu_sehat_medicationdispense.jam=detail_pemberian_obat.jam and satu_sehat_medicationdispense.kode_brng=detail_pemberian_obat.kode_brng and satu_sehat_medicationdispense.no_batch=detail_pemberian_obat.no_batch and satu_sehat_medicationdispense.no_faktur=detail_pemberian_obat.no_faktur where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationDispense",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}"
+    },
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription-item/{{org}}",
+     "use": "official",
+     "value": "{{kode_brng}}"
+    }
+   ],
+   "status": "completed",
+   "category": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/fhir/CodeSystem/medicationdispense-category",
+      "code": "outpatient",
+      "display": "Outpatient"
+     }
+    ]
+   },
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "context": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "performer": [
+    {
+     "actor": {
+      "reference": "Practitioner/{{practitioner}}",
+      "display": "{{nama}}"
+     }
+    }
+   ],
+   "location": {
+    "reference": "Location/{{id_lokasi_satusehat}}",
+    "display": "{{nm_bangsal}}"
+   },
+   "authorizingPrescription": [
+    {
+     "reference": "MedicationRequest/{{id_request}}"
+    }
+   ],
+   "quantity": {
+    "system": "{{denominator_system}}",
+    "code": "{{denominator_code}}",
+    "value": "{{#jml}}"
+   },
+   "whenPrepared": "{{waktu:tgl_peresepan:jam_peresepan}}",
+   "whenHandedOver": "{{waktu:tgl_perawatan:jam}}",
+   "dosageInstruction": [
+    {
+     "sequence": 1,
+     "text": "{{aturan}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "required": [
+   "id_medication",
+   "id_lokasi_satusehat",
+   "denominator_system",
+   "denominator_code",
+   "tgl_peresepan",
+   "jam_peresepan",
+   "tgl_perawatan",
+   "jam",
+   "route_system",
+   "route_code"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "penyerahan-obat-2",
+  "group": "Obat",
+  "stage": 3,
+  "label": "Penyerahan obat",
+  "title": "Diserahkan: {obat_display} · {tgl_perawatan}",
+  "table": "satu_sehat_medicationdispense",
+  "idColumn": "id_medicationdispanse",
+  "existing": "id_medicationdispanse",
+  "keys": [
+   [
+    "no_rawat",
+    "no_rawat"
+   ],
+   [
+    "tgl_perawatan",
+    "tgl_perawatan"
+   ],
+   [
+    "jam",
+    "jam"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ],
+   [
+    "no_batch",
+    "no_batch"
+   ],
+   [
+    "no_faktur",
+    "no_faktur"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,detail_pemberian_obat.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_peresepan,resep_obat.jam_peresepan,detail_pemberian_obat.jml,satu_sehat_medication.id_medication,aturan_pakai.aturan,resep_obat.no_resep,ifnull(satu_sehat_medicationdispense.id_medicationdispanse,'') as id_medicationdispanse,detail_pemberian_obat.no_batch,detail_pemberian_obat.no_faktur,detail_pemberian_obat.tgl_perawatan,detail_pemberian_obat.jam,satu_sehat_mapping_lokasi_depo_farmasi.id_lokasi_satusehat,bangsal.nm_bangsal,(select r.id_medicationrequest from satu_sehat_medicationrequest r where r.no_resep=resep_obat.no_resep and r.kode_brng=detail_pemberian_obat.kode_brng limit 1) as id_request from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat inner join pegawai on resep_obat.kd_dokter=pegawai.nik left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join detail_pemberian_obat on detail_pemberian_obat.no_rawat=resep_obat.no_rawat and detail_pemberian_obat.tgl_perawatan=resep_obat.tgl_perawatan and detail_pemberian_obat.jam=resep_obat.jam inner join aturan_pakai on detail_pemberian_obat.no_rawat=aturan_pakai.no_rawat and detail_pemberian_obat.tgl_perawatan=aturan_pakai.tgl_perawatan and detail_pemberian_obat.jam=aturan_pakai.jam and detail_pemberian_obat.kode_brng=aturan_pakai.kode_brng inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=detail_pemberian_obat.kode_brng inner join bangsal on bangsal.kd_bangsal=detail_pemberian_obat.kd_bangsal inner join satu_sehat_mapping_lokasi_depo_farmasi on satu_sehat_mapping_lokasi_depo_farmasi.kd_bangsal=bangsal.kd_bangsal inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationdispense on satu_sehat_medicationdispense.no_rawat=detail_pemberian_obat.no_rawat and satu_sehat_medicationdispense.tgl_perawatan=detail_pemberian_obat.tgl_perawatan and satu_sehat_medicationdispense.jam=detail_pemberian_obat.jam and satu_sehat_medicationdispense.kode_brng=detail_pemberian_obat.kode_brng and satu_sehat_medicationdispense.no_batch=detail_pemberian_obat.no_batch and satu_sehat_medicationdispense.no_faktur=detail_pemberian_obat.no_faktur where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationDispense",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}"
+    },
+    {
+     "system": "http://sys-ids.kemkes.go.id/prescription-item/{{org}}",
+     "use": "official",
+     "value": "{{kode_brng}}"
+    }
+   ],
+   "status": "completed",
+   "category": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/fhir/CodeSystem/medicationdispense-category",
+      "code": "inpatient",
+      "display": "Inpatient"
+     }
+    ]
+   },
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "context": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "performer": [
+    {
+     "actor": {
+      "reference": "Practitioner/{{practitioner}}",
+      "display": "{{nama}}"
+     }
+    }
+   ],
+   "location": {
+    "reference": "Location/{{id_lokasi_satusehat}}",
+    "display": "{{nm_bangsal}}"
+   },
+   "authorizingPrescription": [
+    {
+     "reference": "MedicationRequest/{{id_request}}"
+    }
+   ],
+   "quantity": {
+    "system": "{{denominator_system}}",
+    "code": "{{denominator_code}}",
+    "value": "{{#jml}}"
+   },
+   "whenPrepared": "{{waktu:tgl_peresepan:jam_peresepan}}",
+   "whenHandedOver": "{{waktu:tgl_perawatan:jam}}",
+   "dosageInstruction": [
+    {
+     "sequence": 1,
+     "text": "{{aturan}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "required": [
+   "id_medication",
+   "id_lokasi_satusehat",
+   "denominator_system",
+   "denominator_code",
+   "tgl_peresepan",
+   "jam_peresepan",
+   "tgl_perawatan",
+   "jam",
+   "route_system",
+   "route_code"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "spesimen-radiologi-1",
+  "group": "Hasil radiologi",
+  "stage": 2,
+  "label": "Spesimen radiologi",
+  "title": "Spesimen {nm_perawatan} · {noorder}",
+  "table": "satu_sehat_specimen_radiologi",
+  "idColumn": "id_specimen",
+  "existing": "id_specimen",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,pasien.nm_pasien,pasien.no_ktp,permintaan_radiologi.noorder,permintaan_radiologi.tgl_sampel,permintaan_radiologi.jam_sampel,satu_sehat_mapping_radiologi.sampel_code,satu_sehat_mapping_radiologi.sampel_system,satu_sehat_mapping_radiologi.sampel_display,satu_sehat_servicerequest_radiologi.id_servicerequest,permintaan_pemeriksaan_radiologi.kd_jenis_prw,jns_perawatan_radiologi.nm_perawatan,ifnull(satu_sehat_specimen_radiologi.id_specimen,'') as id_specimen from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_radiologi on permintaan_radiologi.no_rawat=reg_periksa.no_rawat inner join permintaan_pemeriksaan_radiologi on permintaan_pemeriksaan_radiologi.noorder=permintaan_radiologi.noorder inner join jns_perawatan_radiologi on jns_perawatan_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw inner join satu_sehat_mapping_radiologi on satu_sehat_mapping_radiologi.kd_jenis_prw=jns_perawatan_radiologi.kd_jenis_prw inner join satu_sehat_servicerequest_radiologi on satu_sehat_servicerequest_radiologi.noorder=permintaan_pemeriksaan_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw left join satu_sehat_specimen_radiologi on satu_sehat_servicerequest_radiologi.noorder=satu_sehat_specimen_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=satu_sehat_specimen_radiologi.kd_jenis_prw where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Specimen",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/specimen/{{org}}",
+     "value": "{{noorder}}.{{kd_jenis_prw}}"
+    }
+   ],
+   "status": "available",
+   "type": {
+    "coding": [
+     {
+      "system": "{{sampel_system}}",
+      "code": "{{sampel_code}}",
+      "display": "{{sampel_display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "request": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "receivedTime": "{{waktu:tgl_sampel:jam_sampel}}"
+  },
+  "required": [
+   "sampel_system",
+   "sampel_code",
+   "id_servicerequest",
+   "tgl_sampel",
+   "jam_sampel"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "spesimen-radiologi-2",
+  "group": "Hasil radiologi",
+  "stage": 2,
+  "label": "Spesimen radiologi",
+  "title": "Spesimen {nm_perawatan} · {noorder}",
+  "table": "satu_sehat_specimen_radiologi",
+  "idColumn": "id_specimen",
+  "existing": "id_specimen",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,pasien.nm_pasien,pasien.no_ktp,permintaan_radiologi.noorder,permintaan_radiologi.tgl_sampel,permintaan_radiologi.jam_sampel,satu_sehat_mapping_radiologi.sampel_code,satu_sehat_mapping_radiologi.sampel_system,satu_sehat_mapping_radiologi.sampel_display,satu_sehat_servicerequest_radiologi.id_servicerequest,permintaan_pemeriksaan_radiologi.kd_jenis_prw,jns_perawatan_radiologi.nm_perawatan,ifnull(satu_sehat_specimen_radiologi.id_specimen,'') as id_specimen from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_radiologi on permintaan_radiologi.no_rawat=reg_periksa.no_rawat inner join permintaan_pemeriksaan_radiologi on permintaan_pemeriksaan_radiologi.noorder=permintaan_radiologi.noorder inner join jns_perawatan_radiologi on jns_perawatan_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw inner join satu_sehat_mapping_radiologi on satu_sehat_mapping_radiologi.kd_jenis_prw=jns_perawatan_radiologi.kd_jenis_prw inner join satu_sehat_servicerequest_radiologi on satu_sehat_servicerequest_radiologi.noorder=permintaan_pemeriksaan_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw left join satu_sehat_specimen_radiologi on satu_sehat_servicerequest_radiologi.noorder=satu_sehat_specimen_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=satu_sehat_specimen_radiologi.kd_jenis_prw where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Specimen",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/specimen/{{org}}",
+     "value": "{{noorder}}.{{kd_jenis_prw}}"
+    }
+   ],
+   "status": "available",
+   "type": {
+    "coding": [
+     {
+      "system": "{{sampel_system}}",
+      "code": "{{sampel_code}}",
+      "display": "{{sampel_display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "request": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "receivedTime": "{{waktu:tgl_sampel:jam_sampel}}"
+  },
+  "required": [
+   "sampel_system",
+   "sampel_code",
+   "id_servicerequest",
+   "tgl_sampel",
+   "jam_sampel"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "bacaan-radiologi-1",
+  "group": "Hasil radiologi",
+  "stage": 3,
+  "label": "Bacaan radiologi",
+  "title": "Bacaan {nm_perawatan} · {noorder}",
+  "table": "satu_sehat_observation_radiologi",
+  "idColumn": "id_observation",
+  "existing": "id_observation",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_radiologi.noorder,permintaan_radiologi.tgl_hasil,permintaan_radiologi.jam_hasil,jns_perawatan_radiologi.nm_perawatan,satu_sehat_mapping_radiologi.code,satu_sehat_mapping_radiologi.system,satu_sehat_mapping_radiologi.display,hasil_radiologi.hasil,permintaan_pemeriksaan_radiologi.kd_jenis_prw,satu_sehat_specimen_radiologi.id_specimen,satu_sehat_mapping_radiologi.sampel_code,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,ifnull(satu_sehat_observation_radiologi.id_observation,'') as id_observation from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_radiologi on permintaan_radiologi.no_rawat=reg_periksa.no_rawat inner join permintaan_pemeriksaan_radiologi on permintaan_pemeriksaan_radiologi.noorder=permintaan_radiologi.noorder inner join jns_perawatan_radiologi on jns_perawatan_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw inner join satu_sehat_mapping_radiologi on satu_sehat_mapping_radiologi.kd_jenis_prw=jns_perawatan_radiologi.kd_jenis_prw inner join satu_sehat_servicerequest_radiologi on satu_sehat_servicerequest_radiologi.noorder=permintaan_pemeriksaan_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw left join satu_sehat_specimen_radiologi on satu_sehat_specimen_radiologi.noorder=permintaan_pemeriksaan_radiologi.noorder and satu_sehat_specimen_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw inner join periksa_radiologi on periksa_radiologi.no_rawat=permintaan_radiologi.no_rawat and periksa_radiologi.tgl_periksa=permintaan_radiologi.tgl_hasil and periksa_radiologi.jam=permintaan_radiologi.jam_hasil and periksa_radiologi.dokter_perujuk=permintaan_radiologi.dokter_perujuk inner join hasil_radiologi on periksa_radiologi.no_rawat=hasil_radiologi.no_rawat and periksa_radiologi.tgl_periksa=hasil_radiologi.tgl_periksa and periksa_radiologi.jam=hasil_radiologi.jam left join satu_sehat_observation_radiologi on permintaan_pemeriksaan_radiologi.noorder=satu_sehat_observation_radiologi.noorder and permintaan_pemeriksaan_radiologi.kd_jenis_prw=satu_sehat_observation_radiologi.kd_jenis_prw left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join pegawai on periksa_radiologi.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Observation",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/observation/{{org}}",
+     "value": "{{noorder}}.{{kd_jenis_prw}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+       "code": "imaging",
+       "display": "Imaging"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Hasil Pemeriksaan Radiologi {{nm_perawatan}} No.Rawat {{no_rawat}}, Atas Nama Pasien {{nm_pasien}}, No.RM {{no_rkm_medis}}, Pada Tanggal {{tgl_hasil}} {{jam_hasil}}"
+   },
+   "specimen": {
+    "reference": "Specimen/{{id_specimen}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "valueString": "{{teks:hasil}}"
+  },
+  "required": [
+   "system",
+   "code",
+   "tgl_hasil",
+   "jam_hasil",
+   "hasil"
+  ],
+  "waitColumn": "id_specimen",
+  "waitUnlessEmpty": "sampel_code",
+  "waitText": "Menunggu spesimen radiologi"
+ },
+ {
+  "name": "bacaan-radiologi-2",
+  "group": "Hasil radiologi",
+  "stage": 3,
+  "label": "Bacaan radiologi",
+  "title": "Bacaan {nm_perawatan} · {noorder}",
+  "table": "satu_sehat_observation_radiologi",
+  "idColumn": "id_observation",
+  "existing": "id_observation",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_radiologi.noorder,permintaan_radiologi.tgl_hasil,permintaan_radiologi.jam_hasil,jns_perawatan_radiologi.nm_perawatan,satu_sehat_mapping_radiologi.code,satu_sehat_mapping_radiologi.system,satu_sehat_mapping_radiologi.display,hasil_radiologi.hasil,permintaan_pemeriksaan_radiologi.kd_jenis_prw,satu_sehat_specimen_radiologi.id_specimen,satu_sehat_mapping_radiologi.sampel_code,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,ifnull(satu_sehat_observation_radiologi.id_observation,'') as id_observation from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_radiologi on permintaan_radiologi.no_rawat=reg_periksa.no_rawat inner join permintaan_pemeriksaan_radiologi on permintaan_pemeriksaan_radiologi.noorder=permintaan_radiologi.noorder inner join jns_perawatan_radiologi on jns_perawatan_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw inner join satu_sehat_mapping_radiologi on satu_sehat_mapping_radiologi.kd_jenis_prw=jns_perawatan_radiologi.kd_jenis_prw inner join satu_sehat_servicerequest_radiologi on satu_sehat_servicerequest_radiologi.noorder=permintaan_pemeriksaan_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw left join satu_sehat_specimen_radiologi on satu_sehat_specimen_radiologi.noorder=permintaan_pemeriksaan_radiologi.noorder and satu_sehat_specimen_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw inner join periksa_radiologi on periksa_radiologi.no_rawat=permintaan_radiologi.no_rawat and periksa_radiologi.tgl_periksa=permintaan_radiologi.tgl_hasil and periksa_radiologi.jam=permintaan_radiologi.jam_hasil and periksa_radiologi.dokter_perujuk=permintaan_radiologi.dokter_perujuk inner join hasil_radiologi on periksa_radiologi.no_rawat=hasil_radiologi.no_rawat and periksa_radiologi.tgl_periksa=hasil_radiologi.tgl_periksa and periksa_radiologi.jam=hasil_radiologi.jam left join satu_sehat_observation_radiologi on permintaan_pemeriksaan_radiologi.noorder=satu_sehat_observation_radiologi.noorder and permintaan_pemeriksaan_radiologi.kd_jenis_prw=satu_sehat_observation_radiologi.kd_jenis_prw left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join pegawai on periksa_radiologi.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Observation",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/observation/{{org}}",
+     "value": "{{noorder}}.{{kd_jenis_prw}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+       "code": "imaging",
+       "display": "Imaging"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Hasil Pemeriksaan Radiologi {{nm_perawatan}} No.Rawat {{no_rawat}}, Atas Nama Pasien {{nm_pasien}}, No.RM {{no_rkm_medis}}, Pada Tanggal {{tgl_hasil}} {{jam_hasil}}"
+   },
+   "specimen": {
+    "reference": "Specimen/{{id_specimen}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "valueString": "{{teks:hasil}}"
+  },
+  "required": [
+   "system",
+   "code",
+   "tgl_hasil",
+   "jam_hasil",
+   "hasil"
+  ],
+  "waitColumn": "id_specimen",
+  "waitUnlessEmpty": "sampel_code",
+  "waitText": "Menunggu spesimen radiologi"
+ },
+ {
+  "name": "laporan-radiologi-1",
+  "group": "Hasil radiologi",
+  "stage": 4,
+  "label": "Laporan radiologi",
+  "title": "Laporan {nm_perawatan} · {noorder}",
+  "table": "satu_sehat_diagnosticreport_radiologi",
+  "idColumn": "id_diagnosticreport",
+  "existing": "id_diagnosticreport",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,periksa_radiologi.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_radiologi.noorder,permintaan_radiologi.tgl_hasil,permintaan_radiologi.jam_hasil,permintaan_radiologi.diagnosa_klinis,jns_perawatan_radiologi.nm_perawatan,satu_sehat_mapping_radiologi.code,satu_sehat_mapping_radiologi.system,satu_sehat_mapping_radiologi.display,satu_sehat_servicerequest_radiologi.id_servicerequest,permintaan_pemeriksaan_radiologi.kd_jenis_prw,satu_sehat_specimen_radiologi.id_specimen,satu_sehat_mapping_radiologi.sampel_code,satu_sehat_observation_radiologi.id_observation,ifnull(satu_sehat_diagnosticreport_radiologi.id_diagnosticreport,'') as id_diagnosticreport,hasil_radiologi.hasil from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_radiologi on permintaan_radiologi.no_rawat=reg_periksa.no_rawat inner join permintaan_pemeriksaan_radiologi on permintaan_pemeriksaan_radiologi.noorder=permintaan_radiologi.noorder inner join jns_perawatan_radiologi on jns_perawatan_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw inner join satu_sehat_mapping_radiologi on satu_sehat_mapping_radiologi.kd_jenis_prw=jns_perawatan_radiologi.kd_jenis_prw inner join satu_sehat_servicerequest_radiologi on satu_sehat_servicerequest_radiologi.noorder=permintaan_pemeriksaan_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw left join satu_sehat_specimen_radiologi on satu_sehat_servicerequest_radiologi.noorder=satu_sehat_specimen_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=satu_sehat_specimen_radiologi.kd_jenis_prw inner join periksa_radiologi on periksa_radiologi.no_rawat=permintaan_radiologi.no_rawat and periksa_radiologi.tgl_periksa=permintaan_radiologi.tgl_hasil and periksa_radiologi.jam=permintaan_radiologi.jam_hasil and periksa_radiologi.dokter_perujuk=permintaan_radiologi.dokter_perujuk inner join hasil_radiologi on periksa_radiologi.no_rawat=hasil_radiologi.no_rawat and periksa_radiologi.tgl_periksa=hasil_radiologi.tgl_periksa and periksa_radiologi.jam=hasil_radiologi.jam inner join satu_sehat_observation_radiologi on satu_sehat_servicerequest_radiologi.noorder=satu_sehat_observation_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=satu_sehat_observation_radiologi.kd_jenis_prw left join satu_sehat_diagnosticreport_radiologi on satu_sehat_servicerequest_radiologi.noorder=satu_sehat_diagnosticreport_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=satu_sehat_diagnosticreport_radiologi.kd_jenis_prw inner join pegawai on periksa_radiologi.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "DiagnosticReport",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/diagnostic/{{org}}/rad",
+     "use": "official",
+     "value": "{{noorder}}.{{kd_jenis_prw}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+       "code": "RAD",
+       "display": "Radiology"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "code": "{{code}}",
+      "display": "{{display}}",
+      "system": "{{system}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "specimen": [
+    {
+     "reference": "Specimen/{{id_specimen}}"
+    }
+   ],
+   "result": [
+    {
+     "reference": "Observation/{{id_observation}}"
+    }
+   ],
+   "basedOn": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "conclusion": "{{teks:hasil}}"
+  },
+  "required": [
+   "code",
+   "system",
+   "tgl_hasil",
+   "jam_hasil",
+   "id_observation",
+   "id_servicerequest",
+   "hasil"
+  ],
+  "waitColumn": "id_specimen",
+  "waitUnlessEmpty": "sampel_code",
+  "waitText": "Menunggu spesimen radiologi"
+ },
+ {
+  "name": "laporan-radiologi-2",
+  "group": "Hasil radiologi",
+  "stage": 4,
+  "label": "Laporan radiologi",
+  "title": "Laporan {nm_perawatan} · {noorder}",
+  "table": "satu_sehat_diagnosticreport_radiologi",
+  "idColumn": "id_diagnosticreport",
+  "existing": "id_diagnosticreport",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,periksa_radiologi.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_radiologi.noorder,permintaan_radiologi.tgl_hasil,permintaan_radiologi.jam_hasil,permintaan_radiologi.diagnosa_klinis,jns_perawatan_radiologi.nm_perawatan,satu_sehat_mapping_radiologi.code,satu_sehat_mapping_radiologi.system,satu_sehat_mapping_radiologi.display,satu_sehat_servicerequest_radiologi.id_servicerequest,permintaan_pemeriksaan_radiologi.kd_jenis_prw,satu_sehat_specimen_radiologi.id_specimen,satu_sehat_mapping_radiologi.sampel_code,satu_sehat_observation_radiologi.id_observation,ifnull(satu_sehat_diagnosticreport_radiologi.id_diagnosticreport,'') as id_diagnosticreport,hasil_radiologi.hasil from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_radiologi on permintaan_radiologi.no_rawat=reg_periksa.no_rawat inner join permintaan_pemeriksaan_radiologi on permintaan_pemeriksaan_radiologi.noorder=permintaan_radiologi.noorder inner join jns_perawatan_radiologi on jns_perawatan_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw inner join satu_sehat_mapping_radiologi on satu_sehat_mapping_radiologi.kd_jenis_prw=jns_perawatan_radiologi.kd_jenis_prw inner join satu_sehat_servicerequest_radiologi on satu_sehat_servicerequest_radiologi.noorder=permintaan_pemeriksaan_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw left join satu_sehat_specimen_radiologi on satu_sehat_servicerequest_radiologi.noorder=satu_sehat_specimen_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=satu_sehat_specimen_radiologi.kd_jenis_prw inner join periksa_radiologi on periksa_radiologi.no_rawat=permintaan_radiologi.no_rawat and periksa_radiologi.tgl_periksa=permintaan_radiologi.tgl_hasil and periksa_radiologi.jam=permintaan_radiologi.jam_hasil and periksa_radiologi.dokter_perujuk=permintaan_radiologi.dokter_perujuk inner join hasil_radiologi on periksa_radiologi.no_rawat=hasil_radiologi.no_rawat and periksa_radiologi.tgl_periksa=hasil_radiologi.tgl_periksa and periksa_radiologi.jam=hasil_radiologi.jam inner join satu_sehat_observation_radiologi on satu_sehat_servicerequest_radiologi.noorder=satu_sehat_observation_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=satu_sehat_observation_radiologi.kd_jenis_prw left join satu_sehat_diagnosticreport_radiologi on satu_sehat_servicerequest_radiologi.noorder=satu_sehat_diagnosticreport_radiologi.noorder and satu_sehat_servicerequest_radiologi.kd_jenis_prw=satu_sehat_diagnosticreport_radiologi.kd_jenis_prw inner join pegawai on periksa_radiologi.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "DiagnosticReport",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/diagnostic/{{org}}/rad",
+     "use": "official",
+     "value": "{{noorder}}.{{kd_jenis_prw}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+       "code": "RAD",
+       "display": "Radiology"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "code": "{{code}}",
+      "display": "{{display}}",
+      "system": "{{system}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "specimen": [
+    {
+     "reference": "Specimen/{{id_specimen}}"
+    }
+   ],
+   "result": [
+    {
+     "reference": "Observation/{{id_observation}}"
+    }
+   ],
+   "basedOn": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "conclusion": "{{teks:hasil}}"
+  },
+  "required": [
+   "code",
+   "system",
+   "tgl_hasil",
+   "jam_hasil",
+   "id_observation",
+   "id_servicerequest",
+   "hasil"
+  ],
+  "waitColumn": "id_specimen",
+  "waitUnlessEmpty": "sampel_code",
+  "waitText": "Menunggu spesimen radiologi"
+ },
+ {
+  "name": "order-lab-1",
+  "group": "Laboratorium",
+  "stage": 1,
+  "label": "Order lab",
+  "title": "Order {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_servicerequest_lab",
+  "idColumn": "id_servicerequest",
+  "existing": "id_servicerequest",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,reg_periksa.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_lab.noorder,permintaan_lab.tgl_permintaan,permintaan_lab.jam_permintaan,permintaan_lab.diagnosa_klinis,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,ifnull(satu_sehat_servicerequest_lab.id_servicerequest,'') as id_servicerequest,permintaan_detail_permintaan_lab.id_template,permintaan_detail_permintaan_lab.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join pegawai on pegawai.nik=reg_periksa.kd_dokter left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_lab on permintaan_lab.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_lab on permintaan_detail_permintaan_lab.noorder=permintaan_lab.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_lab.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template left join satu_sehat_servicerequest_lab on satu_sehat_servicerequest_lab.noorder=permintaan_detail_permintaan_lab.noorder and satu_sehat_servicerequest_lab.id_template=permintaan_detail_permintaan_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "ServiceRequest",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/servicerequest/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "active",
+   "intent": "order",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "108252007",
+       "display": "Laboratory procedure"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ],
+    "text": "{{Pemeriksaan}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Permintaan {{Pemeriksaan}} atas nama pasien {{nm_pasien}} No.RM {{no_rkm_medis}} No.Rawat {{no_rawat}}, pada tanggal {{tgl_permintaan}} {{jam_permintaan}}"
+   },
+   "authoredOn": "{{waktu:tgl_permintaan:jam_permintaan}}",
+   "requester": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   },
+   "performer": [
+    {
+     "reference": "Organization/{{org}}",
+     "display": "Ruang Laborat/Petugas Laborat"
+    }
+   ],
+   "reasonCode": [
+    {
+     "text": "{{diagnosa_klinis}}"
+    }
+   ]
+  },
+  "required": [
+   "system",
+   "code",
+   "tgl_permintaan",
+   "jam_permintaan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "order-lab-2",
+  "group": "Laboratorium",
+  "stage": 1,
+  "label": "Order lab",
+  "title": "Order {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_servicerequest_lab",
+  "idColumn": "id_servicerequest",
+  "existing": "id_servicerequest",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,reg_periksa.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_lab.noorder,permintaan_lab.tgl_permintaan,permintaan_lab.jam_permintaan,permintaan_lab.diagnosa_klinis,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,ifnull(satu_sehat_servicerequest_lab.id_servicerequest,'') as id_servicerequest,permintaan_detail_permintaan_lab.id_template,permintaan_detail_permintaan_lab.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join pegawai on pegawai.nik=reg_periksa.kd_dokter left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_lab on permintaan_lab.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_lab on permintaan_detail_permintaan_lab.noorder=permintaan_lab.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_lab.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template left join satu_sehat_servicerequest_lab on satu_sehat_servicerequest_lab.noorder=permintaan_detail_permintaan_lab.noorder and satu_sehat_servicerequest_lab.id_template=permintaan_detail_permintaan_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "ServiceRequest",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/servicerequest/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "active",
+   "intent": "order",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "108252007",
+       "display": "Laboratory procedure"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ],
+    "text": "{{Pemeriksaan}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Permintaan {{Pemeriksaan}} atas nama pasien {{nm_pasien}} No.RM {{no_rkm_medis}} No.Rawat {{no_rawat}}, pada tanggal {{tgl_permintaan}} {{jam_permintaan}}"
+   },
+   "authoredOn": "{{waktu:tgl_permintaan:jam_permintaan}}",
+   "requester": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   },
+   "performer": [
+    {
+     "reference": "Organization/{{org}}",
+     "display": "Ruang Laborat/Petugas Laborat"
+    }
+   ],
+   "reasonCode": [
+    {
+     "text": "{{diagnosa_klinis}}"
+    }
+   ]
+  },
+  "required": [
+   "system",
+   "code",
+   "tgl_permintaan",
+   "jam_permintaan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "order-lab-mikrobiologi-1",
+  "group": "Laboratorium",
+  "stage": 1,
+  "label": "Order lab mikrobiologi",
+  "title": "Order {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_servicerequest_lab_mb",
+  "idColumn": "id_servicerequest",
+  "existing": "id_servicerequest",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,reg_periksa.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_labmb.noorder,permintaan_labmb.tgl_permintaan,permintaan_labmb.jam_permintaan,permintaan_labmb.diagnosa_klinis,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,ifnull(satu_sehat_servicerequest_lab_mb.id_servicerequest,'') as id_servicerequest,permintaan_detail_permintaan_labmb.id_template,permintaan_detail_permintaan_labmb.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join pegawai on pegawai.nik=reg_periksa.kd_dokter left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_labmb on permintaan_labmb.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_labmb on permintaan_detail_permintaan_labmb.noorder=permintaan_labmb.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_labmb.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template left join satu_sehat_servicerequest_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=permintaan_detail_permintaan_labmb.noorder and satu_sehat_servicerequest_lab_mb.id_template=permintaan_detail_permintaan_labmb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "ServiceRequest",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/servicerequest/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "active",
+   "intent": "order",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "108252007",
+       "display": "Laboratory procedure"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ],
+    "text": "{{Pemeriksaan}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Permintaan {{Pemeriksaan}} atas nama pasien {{nm_pasien}} No.RM {{no_rkm_medis}} No.Rawat {{no_rawat}}, pada tanggal {{tgl_permintaan}} {{jam_permintaan}}"
+   },
+   "authoredOn": "{{waktu:tgl_permintaan:jam_permintaan}}",
+   "requester": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   },
+   "performer": [
+    {
+     "reference": "Organization/{{org}}",
+     "display": "Ruang Laborat/Petugas Laborat"
+    }
+   ],
+   "reasonCode": [
+    {
+     "text": "{{diagnosa_klinis}}"
+    }
+   ]
+  },
+  "required": [
+   "system",
+   "code",
+   "tgl_permintaan",
+   "jam_permintaan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "order-lab-mikrobiologi-2",
+  "group": "Laboratorium",
+  "stage": 1,
+  "label": "Order lab mikrobiologi",
+  "title": "Order {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_servicerequest_lab_mb",
+  "idColumn": "id_servicerequest",
+  "existing": "id_servicerequest",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,reg_periksa.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_labmb.noorder,permintaan_labmb.tgl_permintaan,permintaan_labmb.jam_permintaan,permintaan_labmb.diagnosa_klinis,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,ifnull(satu_sehat_servicerequest_lab_mb.id_servicerequest,'') as id_servicerequest,permintaan_detail_permintaan_labmb.id_template,permintaan_detail_permintaan_labmb.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join pegawai on pegawai.nik=reg_periksa.kd_dokter left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_labmb on permintaan_labmb.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_labmb on permintaan_detail_permintaan_labmb.noorder=permintaan_labmb.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_labmb.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template left join satu_sehat_servicerequest_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=permintaan_detail_permintaan_labmb.noorder and satu_sehat_servicerequest_lab_mb.id_template=permintaan_detail_permintaan_labmb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "ServiceRequest",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/servicerequest/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "active",
+   "intent": "order",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "108252007",
+       "display": "Laboratory procedure"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ],
+    "text": "{{Pemeriksaan}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Permintaan {{Pemeriksaan}} atas nama pasien {{nm_pasien}} No.RM {{no_rkm_medis}} No.Rawat {{no_rawat}}, pada tanggal {{tgl_permintaan}} {{jam_permintaan}}"
+   },
+   "authoredOn": "{{waktu:tgl_permintaan:jam_permintaan}}",
+   "requester": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   },
+   "performer": [
+    {
+     "reference": "Organization/{{org}}",
+     "display": "Ruang Laborat/Petugas Laborat"
+    }
+   ],
+   "reasonCode": [
+    {
+     "text": "{{diagnosa_klinis}}"
+    }
+   ]
+  },
+  "required": [
+   "system",
+   "code",
+   "tgl_permintaan",
+   "jam_permintaan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "spesimen-lab-1",
+  "group": "Laboratorium",
+  "stage": 2,
+  "label": "Spesimen lab",
+  "title": "Spesimen {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_specimen_lab",
+  "idColumn": "id_specimen",
+  "existing": "id_specimen",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_lab.noorder,permintaan_lab.tgl_sampel,permintaan_lab.jam_sampel,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.sampel_code,satu_sehat_mapping_lab.sampel_system,satu_sehat_mapping_lab.sampel_display,satu_sehat_servicerequest_lab.id_servicerequest,permintaan_detail_permintaan_lab.id_template,ifnull(satu_sehat_specimen_lab.id_specimen,'') as id_specimen,permintaan_detail_permintaan_lab.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_lab on permintaan_lab.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_lab on permintaan_detail_permintaan_lab.noorder=permintaan_lab.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_lab.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_servicerequest_lab on satu_sehat_servicerequest_lab.noorder=permintaan_detail_permintaan_lab.noorder and satu_sehat_servicerequest_lab.id_template=permintaan_detail_permintaan_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw left join satu_sehat_specimen_lab on satu_sehat_servicerequest_lab.noorder=satu_sehat_specimen_lab.noorder and satu_sehat_servicerequest_lab.id_template=satu_sehat_specimen_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=satu_sehat_specimen_lab.kd_jenis_prw where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Specimen",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/specimen/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "available",
+   "type": {
+    "coding": [
+     {
+      "system": "{{sampel_system}}",
+      "code": "{{sampel_code}}",
+      "display": "{{sampel_display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "request": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "receivedTime": "{{waktu:tgl_sampel:jam_sampel}}"
+  },
+  "required": [
+   "sampel_system",
+   "sampel_code",
+   "id_servicerequest",
+   "tgl_sampel",
+   "jam_sampel"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "spesimen-lab-2",
+  "group": "Laboratorium",
+  "stage": 2,
+  "label": "Spesimen lab",
+  "title": "Spesimen {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_specimen_lab",
+  "idColumn": "id_specimen",
+  "existing": "id_specimen",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_lab.noorder,permintaan_lab.tgl_sampel,permintaan_lab.jam_sampel,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.sampel_code,satu_sehat_mapping_lab.sampel_system,satu_sehat_mapping_lab.sampel_display,satu_sehat_servicerequest_lab.id_servicerequest,permintaan_detail_permintaan_lab.id_template,ifnull(satu_sehat_specimen_lab.id_specimen,'') as id_specimen,permintaan_detail_permintaan_lab.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_lab on permintaan_lab.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_lab on permintaan_detail_permintaan_lab.noorder=permintaan_lab.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_lab.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_servicerequest_lab on satu_sehat_servicerequest_lab.noorder=permintaan_detail_permintaan_lab.noorder and satu_sehat_servicerequest_lab.id_template=permintaan_detail_permintaan_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw left join satu_sehat_specimen_lab on satu_sehat_servicerequest_lab.noorder=satu_sehat_specimen_lab.noorder and satu_sehat_servicerequest_lab.id_template=satu_sehat_specimen_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=satu_sehat_specimen_lab.kd_jenis_prw where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Specimen",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/specimen/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "available",
+   "type": {
+    "coding": [
+     {
+      "system": "{{sampel_system}}",
+      "code": "{{sampel_code}}",
+      "display": "{{sampel_display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "request": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "receivedTime": "{{waktu:tgl_sampel:jam_sampel}}"
+  },
+  "required": [
+   "sampel_system",
+   "sampel_code",
+   "id_servicerequest",
+   "tgl_sampel",
+   "jam_sampel"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "spesimen-mikrobiologi-1",
+  "group": "Laboratorium",
+  "stage": 2,
+  "label": "Spesimen mikrobiologi",
+  "title": "Spesimen {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_specimen_lab_mb",
+  "idColumn": "id_specimen",
+  "existing": "id_specimen",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_labmb.noorder,permintaan_labmb.tgl_sampel,permintaan_labmb.jam_sampel,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.sampel_code,satu_sehat_mapping_lab.sampel_system,satu_sehat_mapping_lab.sampel_display,satu_sehat_servicerequest_lab_mb.id_servicerequest,permintaan_detail_permintaan_labmb.id_template,ifnull(satu_sehat_specimen_lab_mb.id_specimen,'') as id_specimen,permintaan_detail_permintaan_labmb.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_labmb on permintaan_labmb.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_labmb on permintaan_detail_permintaan_labmb.noorder=permintaan_labmb.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_labmb.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_servicerequest_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=permintaan_detail_permintaan_labmb.noorder and satu_sehat_servicerequest_lab_mb.id_template=permintaan_detail_permintaan_labmb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw left join satu_sehat_specimen_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=satu_sehat_specimen_lab_mb.noorder and satu_sehat_servicerequest_lab_mb.id_template=satu_sehat_specimen_lab_mb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=satu_sehat_specimen_lab_mb.kd_jenis_prw where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Specimen",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/specimen/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "available",
+   "type": {
+    "coding": [
+     {
+      "system": "{{sampel_system}}",
+      "code": "{{sampel_code}}",
+      "display": "{{sampel_display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "request": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "receivedTime": "{{waktu:tgl_sampel:jam_sampel}}"
+  },
+  "required": [
+   "sampel_system",
+   "sampel_code",
+   "id_servicerequest",
+   "tgl_sampel",
+   "jam_sampel"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "spesimen-mikrobiologi-2",
+  "group": "Laboratorium",
+  "stage": 2,
+  "label": "Spesimen mikrobiologi",
+  "title": "Spesimen {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_specimen_lab_mb",
+  "idColumn": "id_specimen",
+  "existing": "id_specimen",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_labmb.noorder,permintaan_labmb.tgl_sampel,permintaan_labmb.jam_sampel,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.sampel_code,satu_sehat_mapping_lab.sampel_system,satu_sehat_mapping_lab.sampel_display,satu_sehat_servicerequest_lab_mb.id_servicerequest,permintaan_detail_permintaan_labmb.id_template,ifnull(satu_sehat_specimen_lab_mb.id_specimen,'') as id_specimen,permintaan_detail_permintaan_labmb.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_labmb on permintaan_labmb.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_labmb on permintaan_detail_permintaan_labmb.noorder=permintaan_labmb.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_labmb.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_servicerequest_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=permintaan_detail_permintaan_labmb.noorder and satu_sehat_servicerequest_lab_mb.id_template=permintaan_detail_permintaan_labmb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw left join satu_sehat_specimen_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=satu_sehat_specimen_lab_mb.noorder and satu_sehat_servicerequest_lab_mb.id_template=satu_sehat_specimen_lab_mb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=satu_sehat_specimen_lab_mb.kd_jenis_prw where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Specimen",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/specimen/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "available",
+   "type": {
+    "coding": [
+     {
+      "system": "{{sampel_system}}",
+      "code": "{{sampel_code}}",
+      "display": "{{sampel_display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "request": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "receivedTime": "{{waktu:tgl_sampel:jam_sampel}}"
+  },
+  "required": [
+   "sampel_system",
+   "sampel_code",
+   "id_servicerequest",
+   "tgl_sampel",
+   "jam_sampel"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "hasil-lab-1",
+  "group": "Laboratorium",
+  "stage": 3,
+  "label": "Hasil lab",
+  "title": "Hasil {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_observation_lab",
+  "idColumn": "id_observation",
+  "existing": "id_observation",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_lab.noorder,permintaan_lab.tgl_hasil,permintaan_lab.jam_hasil,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,detail_periksa_lab.nilai,detail_periksa_lab.nilai_rujukan,detail_periksa_lab.keterangan,permintaan_detail_permintaan_lab.id_template,satu_sehat_specimen_lab.id_specimen,periksa_lab.kd_dokter,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,ifnull(satu_sehat_observation_lab.id_observation,'') as id_observation,detail_periksa_lab.kd_jenis_prw,template_laboratorium.satuan from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_lab on permintaan_lab.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_lab on permintaan_detail_permintaan_lab.noorder=permintaan_lab.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_lab.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_specimen_lab on satu_sehat_specimen_lab.noorder=permintaan_detail_permintaan_lab.noorder and satu_sehat_specimen_lab.id_template=permintaan_detail_permintaan_lab.id_template and satu_sehat_specimen_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw inner join periksa_lab on periksa_lab.no_rawat=permintaan_lab.no_rawat and periksa_lab.tgl_periksa=permintaan_lab.tgl_hasil and periksa_lab.jam=permintaan_lab.jam_hasil and periksa_lab.dokter_perujuk=permintaan_lab.dokter_perujuk inner join detail_periksa_lab on periksa_lab.no_rawat=detail_periksa_lab.no_rawat and periksa_lab.tgl_periksa=detail_periksa_lab.tgl_periksa and periksa_lab.jam=detail_periksa_lab.jam and detail_periksa_lab.id_template=permintaan_detail_permintaan_lab.id_template and detail_periksa_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw left join satu_sehat_observation_lab on satu_sehat_specimen_lab.noorder=satu_sehat_observation_lab.noorder and satu_sehat_specimen_lab.id_template=satu_sehat_observation_lab.id_template and satu_sehat_specimen_lab.kd_jenis_prw=satu_sehat_observation_lab.kd_jenis_prw left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join pegawai on periksa_lab.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Observation",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/observation/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+       "code": "laboratory",
+       "display": "Laboratory"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Hasil Pemeriksaan Lab {{Pemeriksaan}} No.Rawat {{no_rawat}}, Atas Nama Pasien {{nm_pasien}}, No.RM {{no_rkm_medis}}, Pada Tanggal {{tgl_hasil}} {{jam_hasil}}"
+   },
+   "specimen": {
+    "reference": "Specimen/{{id_specimen}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "valueString": "{{@hasil_lab}}"
+  },
+  "required": [
+   "system",
+   "code",
+   "id_specimen",
+   "tgl_hasil",
+   "jam_hasil",
+   "nilai"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "hasil-lab-2",
+  "group": "Laboratorium",
+  "stage": 3,
+  "label": "Hasil lab",
+  "title": "Hasil {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_observation_lab",
+  "idColumn": "id_observation",
+  "existing": "id_observation",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_lab.noorder,permintaan_lab.tgl_hasil,permintaan_lab.jam_hasil,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,detail_periksa_lab.nilai,detail_periksa_lab.nilai_rujukan,detail_periksa_lab.keterangan,permintaan_detail_permintaan_lab.id_template,satu_sehat_specimen_lab.id_specimen,periksa_lab.kd_dokter,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,ifnull(satu_sehat_observation_lab.id_observation,'') as id_observation,detail_periksa_lab.kd_jenis_prw,template_laboratorium.satuan from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_lab on permintaan_lab.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_lab on permintaan_detail_permintaan_lab.noorder=permintaan_lab.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_lab.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_specimen_lab on satu_sehat_specimen_lab.noorder=permintaan_detail_permintaan_lab.noorder and satu_sehat_specimen_lab.id_template=permintaan_detail_permintaan_lab.id_template and satu_sehat_specimen_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw inner join periksa_lab on periksa_lab.no_rawat=permintaan_lab.no_rawat and periksa_lab.tgl_periksa=permintaan_lab.tgl_hasil and periksa_lab.jam=permintaan_lab.jam_hasil and periksa_lab.dokter_perujuk=permintaan_lab.dokter_perujuk inner join detail_periksa_lab on periksa_lab.no_rawat=detail_periksa_lab.no_rawat and periksa_lab.tgl_periksa=detail_periksa_lab.tgl_periksa and periksa_lab.jam=detail_periksa_lab.jam and detail_periksa_lab.id_template=permintaan_detail_permintaan_lab.id_template and detail_periksa_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw left join satu_sehat_observation_lab on satu_sehat_specimen_lab.noorder=satu_sehat_observation_lab.noorder and satu_sehat_specimen_lab.id_template=satu_sehat_observation_lab.id_template and satu_sehat_specimen_lab.kd_jenis_prw=satu_sehat_observation_lab.kd_jenis_prw left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join pegawai on periksa_lab.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Observation",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/observation/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+       "code": "laboratory",
+       "display": "Laboratory"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Hasil Pemeriksaan Lab {{Pemeriksaan}} No.Rawat {{no_rawat}}, Atas Nama Pasien {{nm_pasien}}, No.RM {{no_rkm_medis}}, Pada Tanggal {{tgl_hasil}} {{jam_hasil}}"
+   },
+   "specimen": {
+    "reference": "Specimen/{{id_specimen}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "valueString": "{{@hasil_lab}}"
+  },
+  "required": [
+   "system",
+   "code",
+   "id_specimen",
+   "tgl_hasil",
+   "jam_hasil",
+   "nilai"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "hasil-mikrobiologi-1",
+  "group": "Laboratorium",
+  "stage": 3,
+  "label": "Hasil mikrobiologi",
+  "title": "Hasil {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_observation_lab_mb",
+  "idColumn": "id_observation",
+  "existing": "id_observation",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_labmb.noorder,permintaan_labmb.tgl_hasil,permintaan_labmb.jam_hasil,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,detail_periksa_lab.nilai,detail_periksa_lab.nilai_rujukan,detail_periksa_lab.keterangan,permintaan_detail_permintaan_labmb.id_template,satu_sehat_specimen_lab_mb.id_specimen,periksa_lab.kd_dokter,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,ifnull(satu_sehat_observation_lab_mb.id_observation,'') as id_observation,detail_periksa_lab.kd_jenis_prw,template_laboratorium.satuan from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_labmb on permintaan_labmb.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_labmb on permintaan_detail_permintaan_labmb.noorder=permintaan_labmb.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_labmb.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_specimen_lab_mb on satu_sehat_specimen_lab_mb.noorder=permintaan_detail_permintaan_labmb.noorder and satu_sehat_specimen_lab_mb.id_template=permintaan_detail_permintaan_labmb.id_template and satu_sehat_specimen_lab_mb.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw inner join periksa_lab on periksa_lab.no_rawat=permintaan_labmb.no_rawat and periksa_lab.tgl_periksa=permintaan_labmb.tgl_hasil and periksa_lab.jam=permintaan_labmb.jam_hasil and periksa_lab.dokter_perujuk=permintaan_labmb.dokter_perujuk inner join detail_periksa_lab on periksa_lab.no_rawat=detail_periksa_lab.no_rawat and periksa_lab.tgl_periksa=detail_periksa_lab.tgl_periksa and periksa_lab.jam=detail_periksa_lab.jam and detail_periksa_lab.id_template=permintaan_detail_permintaan_labmb.id_template and detail_periksa_lab.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw left join satu_sehat_observation_lab_mb on satu_sehat_specimen_lab_mb.noorder=satu_sehat_observation_lab_mb.noorder and satu_sehat_specimen_lab_mb.id_template=satu_sehat_observation_lab_mb.id_template and satu_sehat_specimen_lab_mb.kd_jenis_prw=satu_sehat_observation_lab_mb.kd_jenis_prw left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join pegawai on periksa_lab.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Observation",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/observation/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+       "code": "laboratory",
+       "display": "Laboratory"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Hasil Pemeriksaan Lab {{Pemeriksaan}} No.Rawat {{no_rawat}}, Atas Nama Pasien {{nm_pasien}}, No.RM {{no_rkm_medis}}, Pada Tanggal {{tgl_hasil}} {{jam_hasil}}"
+   },
+   "specimen": {
+    "reference": "Specimen/{{id_specimen}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "valueString": "{{@hasil_lab}}"
+  },
+  "required": [
+   "system",
+   "code",
+   "id_specimen",
+   "tgl_hasil",
+   "jam_hasil",
+   "nilai"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "hasil-mikrobiologi-2",
+  "group": "Laboratorium",
+  "stage": 3,
+  "label": "Hasil mikrobiologi",
+  "title": "Hasil {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_observation_lab_mb",
+  "idColumn": "id_observation",
+  "existing": "id_observation",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,permintaan_labmb.noorder,permintaan_labmb.tgl_hasil,permintaan_labmb.jam_hasil,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,detail_periksa_lab.nilai,detail_periksa_lab.nilai_rujukan,detail_periksa_lab.keterangan,permintaan_detail_permintaan_labmb.id_template,satu_sehat_specimen_lab_mb.id_specimen,periksa_lab.kd_dokter,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,ifnull(satu_sehat_observation_lab_mb.id_observation,'') as id_observation,detail_periksa_lab.kd_jenis_prw,template_laboratorium.satuan from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join permintaan_labmb on permintaan_labmb.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_labmb on permintaan_detail_permintaan_labmb.noorder=permintaan_labmb.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_labmb.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_specimen_lab_mb on satu_sehat_specimen_lab_mb.noorder=permintaan_detail_permintaan_labmb.noorder and satu_sehat_specimen_lab_mb.id_template=permintaan_detail_permintaan_labmb.id_template and satu_sehat_specimen_lab_mb.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw inner join periksa_lab on periksa_lab.no_rawat=permintaan_labmb.no_rawat and periksa_lab.tgl_periksa=permintaan_labmb.tgl_hasil and periksa_lab.jam=permintaan_labmb.jam_hasil and periksa_lab.dokter_perujuk=permintaan_labmb.dokter_perujuk inner join detail_periksa_lab on periksa_lab.no_rawat=detail_periksa_lab.no_rawat and periksa_lab.tgl_periksa=detail_periksa_lab.tgl_periksa and periksa_lab.jam=detail_periksa_lab.jam and detail_periksa_lab.id_template=permintaan_detail_permintaan_labmb.id_template and detail_periksa_lab.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw left join satu_sehat_observation_lab_mb on satu_sehat_specimen_lab_mb.noorder=satu_sehat_observation_lab_mb.noorder and satu_sehat_specimen_lab_mb.id_template=satu_sehat_observation_lab_mb.id_template and satu_sehat_specimen_lab_mb.kd_jenis_prw=satu_sehat_observation_lab_mb.kd_jenis_prw left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join pegawai on periksa_lab.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "Observation",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/observation/{{org}}",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+       "code": "laboratory",
+       "display": "Laboratory"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{system}}",
+      "code": "{{code}}",
+      "display": "{{display}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Hasil Pemeriksaan Lab {{Pemeriksaan}} No.Rawat {{no_rawat}}, Atas Nama Pasien {{nm_pasien}}, No.RM {{no_rkm_medis}}, Pada Tanggal {{tgl_hasil}} {{jam_hasil}}"
+   },
+   "specimen": {
+    "reference": "Specimen/{{id_specimen}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "valueString": "{{@hasil_lab}}"
+  },
+  "required": [
+   "system",
+   "code",
+   "id_specimen",
+   "tgl_hasil",
+   "jam_hasil",
+   "nilai"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "laporan-lab-1",
+  "group": "Laboratorium",
+  "stage": 4,
+  "label": "Laporan lab",
+  "title": "Laporan {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_diagnosticreport_lab",
+  "idColumn": "id_diagnosticreport",
+  "existing": "id_diagnosticreport",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,periksa_lab.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_lab.noorder,permintaan_lab.tgl_hasil,permintaan_lab.jam_hasil,permintaan_lab.diagnosa_klinis,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,satu_sehat_servicerequest_lab.id_servicerequest,permintaan_detail_permintaan_lab.id_template,satu_sehat_specimen_lab.id_specimen,satu_sehat_observation_lab.id_observation,ifnull(satu_sehat_diagnosticreport_lab.id_diagnosticreport,'') as id_diagnosticreport,saran_kesan_lab.kesan,template_laboratorium.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_lab on permintaan_lab.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_lab on permintaan_detail_permintaan_lab.noorder=permintaan_lab.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_lab.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_servicerequest_lab on satu_sehat_servicerequest_lab.noorder=permintaan_detail_permintaan_lab.noorder and satu_sehat_servicerequest_lab.id_template=permintaan_detail_permintaan_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw inner join satu_sehat_specimen_lab on satu_sehat_servicerequest_lab.noorder=satu_sehat_specimen_lab.noorder and satu_sehat_servicerequest_lab.id_template=satu_sehat_specimen_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=satu_sehat_specimen_lab.kd_jenis_prw inner join periksa_lab on periksa_lab.no_rawat=permintaan_lab.no_rawat and periksa_lab.tgl_periksa=permintaan_lab.tgl_hasil and periksa_lab.jam=permintaan_lab.jam_hasil and periksa_lab.dokter_perujuk=permintaan_lab.dokter_perujuk inner join saran_kesan_lab on periksa_lab.no_rawat=saran_kesan_lab.no_rawat and periksa_lab.tgl_periksa=saran_kesan_lab.tgl_periksa and periksa_lab.jam=saran_kesan_lab.jam inner join satu_sehat_observation_lab on satu_sehat_specimen_lab.noorder=satu_sehat_observation_lab.noorder and satu_sehat_specimen_lab.id_template=satu_sehat_observation_lab.id_template and satu_sehat_specimen_lab.kd_jenis_prw=satu_sehat_observation_lab.kd_jenis_prw left join satu_sehat_diagnosticreport_lab on satu_sehat_servicerequest_lab.noorder=satu_sehat_diagnosticreport_lab.noorder and satu_sehat_servicerequest_lab.id_template=satu_sehat_diagnosticreport_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=satu_sehat_diagnosticreport_lab.kd_jenis_prw inner join pegawai on periksa_lab.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "DiagnosticReport",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/diagnostic/{{org}}/lab",
+     "use": "official",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+       "code": "LAB",
+       "display": "Laboratory"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "code": "{{code}}",
+      "display": "{{display}}",
+      "system": "{{system}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "specimen": [
+    {
+     "reference": "Specimen/{{id_specimen}}"
+    }
+   ],
+   "result": [
+    {
+     "reference": "Observation/{{id_observation}}"
+    }
+   ],
+   "basedOn": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "conclusion": "{{teks:kesan}}"
+  },
+  "required": [
+   "code",
+   "system",
+   "tgl_hasil",
+   "jam_hasil",
+   "id_specimen",
+   "id_observation",
+   "id_servicerequest",
+   "kesan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "laporan-lab-2",
+  "group": "Laboratorium",
+  "stage": 4,
+  "label": "Laporan lab",
+  "title": "Laporan {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_diagnosticreport_lab",
+  "idColumn": "id_diagnosticreport",
+  "existing": "id_diagnosticreport",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,periksa_lab.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_lab.noorder,permintaan_lab.tgl_hasil,permintaan_lab.jam_hasil,permintaan_lab.diagnosa_klinis,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,satu_sehat_servicerequest_lab.id_servicerequest,permintaan_detail_permintaan_lab.id_template,satu_sehat_specimen_lab.id_specimen,satu_sehat_observation_lab.id_observation,ifnull(satu_sehat_diagnosticreport_lab.id_diagnosticreport,'') as id_diagnosticreport,saran_kesan_lab.kesan,template_laboratorium.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_lab on permintaan_lab.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_lab on permintaan_detail_permintaan_lab.noorder=permintaan_lab.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_lab.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_servicerequest_lab on satu_sehat_servicerequest_lab.noorder=permintaan_detail_permintaan_lab.noorder and satu_sehat_servicerequest_lab.id_template=permintaan_detail_permintaan_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=permintaan_detail_permintaan_lab.kd_jenis_prw inner join satu_sehat_specimen_lab on satu_sehat_servicerequest_lab.noorder=satu_sehat_specimen_lab.noorder and satu_sehat_servicerequest_lab.id_template=satu_sehat_specimen_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=satu_sehat_specimen_lab.kd_jenis_prw inner join periksa_lab on periksa_lab.no_rawat=permintaan_lab.no_rawat and periksa_lab.tgl_periksa=permintaan_lab.tgl_hasil and periksa_lab.jam=permintaan_lab.jam_hasil and periksa_lab.dokter_perujuk=permintaan_lab.dokter_perujuk inner join saran_kesan_lab on periksa_lab.no_rawat=saran_kesan_lab.no_rawat and periksa_lab.tgl_periksa=saran_kesan_lab.tgl_periksa and periksa_lab.jam=saran_kesan_lab.jam inner join satu_sehat_observation_lab on satu_sehat_specimen_lab.noorder=satu_sehat_observation_lab.noorder and satu_sehat_specimen_lab.id_template=satu_sehat_observation_lab.id_template and satu_sehat_specimen_lab.kd_jenis_prw=satu_sehat_observation_lab.kd_jenis_prw left join satu_sehat_diagnosticreport_lab on satu_sehat_servicerequest_lab.noorder=satu_sehat_diagnosticreport_lab.noorder and satu_sehat_servicerequest_lab.id_template=satu_sehat_diagnosticreport_lab.id_template and satu_sehat_servicerequest_lab.kd_jenis_prw=satu_sehat_diagnosticreport_lab.kd_jenis_prw inner join pegawai on periksa_lab.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "DiagnosticReport",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/diagnostic/{{org}}/lab",
+     "use": "official",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+       "code": "LAB",
+       "display": "Laboratory"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "code": "{{code}}",
+      "display": "{{display}}",
+      "system": "{{system}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "specimen": [
+    {
+     "reference": "Specimen/{{id_specimen}}"
+    }
+   ],
+   "result": [
+    {
+     "reference": "Observation/{{id_observation}}"
+    }
+   ],
+   "basedOn": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "conclusion": "{{teks:kesan}}"
+  },
+  "required": [
+   "code",
+   "system",
+   "tgl_hasil",
+   "jam_hasil",
+   "id_specimen",
+   "id_observation",
+   "id_servicerequest",
+   "kesan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "laporan-mikrobiologi-1",
+  "group": "Laboratorium",
+  "stage": 4,
+  "label": "Laporan mikrobiologi",
+  "title": "Laporan {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_diagnosticreport_lab_mb",
+  "idColumn": "id_diagnosticreport",
+  "existing": "id_diagnosticreport",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,periksa_lab.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_labmb.noorder,permintaan_labmb.tgl_hasil,permintaan_labmb.jam_hasil,permintaan_labmb.diagnosa_klinis,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,satu_sehat_servicerequest_lab_mb.id_servicerequest,permintaan_detail_permintaan_labmb.id_template,satu_sehat_specimen_lab_mb.id_specimen,satu_sehat_observation_lab_mb.id_observation,ifnull(satu_sehat_diagnosticreport_lab_mb.id_diagnosticreport,'') as id_diagnosticreport,saran_kesan_lab.kesan,template_laboratorium.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_labmb on permintaan_labmb.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_labmb on permintaan_detail_permintaan_labmb.noorder=permintaan_labmb.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_labmb.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_servicerequest_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=permintaan_detail_permintaan_labmb.noorder and satu_sehat_servicerequest_lab_mb.id_template=permintaan_detail_permintaan_labmb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw inner join satu_sehat_specimen_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=satu_sehat_specimen_lab_mb.noorder and satu_sehat_servicerequest_lab_mb.id_template=satu_sehat_specimen_lab_mb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=satu_sehat_specimen_lab_mb.kd_jenis_prw inner join periksa_lab on periksa_lab.no_rawat=permintaan_labmb.no_rawat and periksa_lab.tgl_periksa=permintaan_labmb.tgl_hasil and periksa_lab.jam=permintaan_labmb.jam_hasil and periksa_lab.dokter_perujuk=permintaan_labmb.dokter_perujuk inner join saran_kesan_lab on periksa_lab.no_rawat=saran_kesan_lab.no_rawat and periksa_lab.tgl_periksa=saran_kesan_lab.tgl_periksa and periksa_lab.jam=saran_kesan_lab.jam inner join satu_sehat_observation_lab_mb on satu_sehat_specimen_lab_mb.noorder=satu_sehat_observation_lab_mb.noorder and satu_sehat_specimen_lab_mb.id_template=satu_sehat_observation_lab_mb.id_template and satu_sehat_specimen_lab_mb.kd_jenis_prw=satu_sehat_observation_lab_mb.kd_jenis_prw left join satu_sehat_diagnosticreport_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=satu_sehat_diagnosticreport_lab_mb.noorder and satu_sehat_servicerequest_lab_mb.id_template=satu_sehat_diagnosticreport_lab_mb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=satu_sehat_diagnosticreport_lab_mb.kd_jenis_prw inner join pegawai on periksa_lab.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ralan' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "DiagnosticReport",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/diagnostic/{{org}}/lab",
+     "use": "official",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+       "code": "LAB",
+       "display": "Laboratory"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "code": "{{code}}",
+      "display": "{{display}}",
+      "system": "{{system}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "specimen": [
+    {
+     "reference": "Specimen/{{id_specimen}}"
+    }
+   ],
+   "result": [
+    {
+     "reference": "Observation/{{id_observation}}"
+    }
+   ],
+   "basedOn": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "conclusion": "{{teks:kesan}}"
+  },
+  "required": [
+   "code",
+   "system",
+   "tgl_hasil",
+   "jam_hasil",
+   "id_specimen",
+   "id_observation",
+   "id_servicerequest",
+   "kesan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "laporan-mikrobiologi-2",
+  "group": "Laboratorium",
+  "stage": 4,
+  "label": "Laporan mikrobiologi",
+  "title": "Laporan {Pemeriksaan} · {noorder}",
+  "table": "satu_sehat_diagnosticreport_lab_mb",
+  "idColumn": "id_diagnosticreport",
+  "existing": "id_diagnosticreport",
+  "keys": [
+   [
+    "noorder",
+    "noorder"
+   ],
+   [
+    "kd_jenis_prw",
+    "kd_jenis_prw"
+   ],
+   [
+    "id_template",
+    "id_template"
+   ]
+  ],
+  "practitioner": "ktpdokter",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,periksa_lab.kd_dokter,pegawai.nama,pegawai.no_ktp as ktpdokter,satu_sehat_encounter.id_encounter,permintaan_labmb.noorder,permintaan_labmb.tgl_hasil,permintaan_labmb.jam_hasil,permintaan_labmb.diagnosa_klinis,template_laboratorium.Pemeriksaan,satu_sehat_mapping_lab.code,satu_sehat_mapping_lab.system,satu_sehat_mapping_lab.display,satu_sehat_servicerequest_lab_mb.id_servicerequest,permintaan_detail_permintaan_labmb.id_template,satu_sehat_specimen_lab_mb.id_specimen,satu_sehat_observation_lab_mb.id_observation,ifnull(satu_sehat_diagnosticreport_lab_mb.id_diagnosticreport,'') as id_diagnosticreport,saran_kesan_lab.kesan,template_laboratorium.kd_jenis_prw from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join permintaan_labmb on permintaan_labmb.no_rawat=reg_periksa.no_rawat inner join permintaan_detail_permintaan_labmb on permintaan_detail_permintaan_labmb.noorder=permintaan_labmb.noorder inner join template_laboratorium on template_laboratorium.id_template=permintaan_detail_permintaan_labmb.id_template inner join satu_sehat_mapping_lab on satu_sehat_mapping_lab.id_template=template_laboratorium.id_template inner join satu_sehat_servicerequest_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=permintaan_detail_permintaan_labmb.noorder and satu_sehat_servicerequest_lab_mb.id_template=permintaan_detail_permintaan_labmb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=permintaan_detail_permintaan_labmb.kd_jenis_prw inner join satu_sehat_specimen_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=satu_sehat_specimen_lab_mb.noorder and satu_sehat_servicerequest_lab_mb.id_template=satu_sehat_specimen_lab_mb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=satu_sehat_specimen_lab_mb.kd_jenis_prw inner join periksa_lab on periksa_lab.no_rawat=permintaan_labmb.no_rawat and periksa_lab.tgl_periksa=permintaan_labmb.tgl_hasil and periksa_lab.jam=permintaan_labmb.jam_hasil and periksa_lab.dokter_perujuk=permintaan_labmb.dokter_perujuk inner join saran_kesan_lab on periksa_lab.no_rawat=saran_kesan_lab.no_rawat and periksa_lab.tgl_periksa=saran_kesan_lab.tgl_periksa and periksa_lab.jam=saran_kesan_lab.jam inner join satu_sehat_observation_lab_mb on satu_sehat_specimen_lab_mb.noorder=satu_sehat_observation_lab_mb.noorder and satu_sehat_specimen_lab_mb.id_template=satu_sehat_observation_lab_mb.id_template and satu_sehat_specimen_lab_mb.kd_jenis_prw=satu_sehat_observation_lab_mb.kd_jenis_prw left join satu_sehat_diagnosticreport_lab_mb on satu_sehat_servicerequest_lab_mb.noorder=satu_sehat_diagnosticreport_lab_mb.noorder and satu_sehat_servicerequest_lab_mb.id_template=satu_sehat_diagnosticreport_lab_mb.id_template and satu_sehat_servicerequest_lab_mb.kd_jenis_prw=satu_sehat_diagnosticreport_lab_mb.kd_jenis_prw inner join pegawai on periksa_lab.kd_dokter=pegawai.nik where reg_periksa.status_lanjut='Ranap' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "DiagnosticReport",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/diagnostic/{{org}}/lab",
+     "use": "official",
+     "value": "{{noorder}}.{{id_template}}"
+    }
+   ],
+   "status": "final",
+   "category": [
+    {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+       "code": "LAB",
+       "display": "Laboratory"
+      }
+     ]
+    }
+   ],
+   "code": {
+    "coding": [
+     {
+      "code": "{{code}}",
+      "display": "{{display}}",
+      "system": "{{system}}"
+     }
+    ]
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "effectiveDateTime": "{{waktu:tgl_hasil:jam_hasil}}",
+   "issued": "{{waktu:tgl_hasil:jam_hasil}}",
+   "performer": [
+    {
+     "reference": "Practitioner/{{practitioner}}"
+    }
+   ],
+   "specimen": [
+    {
+     "reference": "Specimen/{{id_specimen}}"
+    }
+   ],
+   "result": [
+    {
+     "reference": "Observation/{{id_observation}}"
+    }
+   ],
+   "basedOn": [
+    {
+     "reference": "ServiceRequest/{{id_servicerequest}}"
+    }
+   ],
+   "conclusion": "{{teks:kesan}}"
+  },
+  "required": [
+   "code",
+   "system",
+   "tgl_hasil",
+   "jam_hasil",
+   "id_specimen",
+   "id_observation",
+   "id_servicerequest",
+   "kesan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "pernyataan-penggunaan-obat-1",
+  "group": "Obat",
+  "stage": 2,
+  "label": "Pernyataan penggunaan obat",
+  "title": "Dipakai: {obat_display} · resep {no_resep}",
+  "table": "satu_sehat_medicationstatement",
+  "idColumn": "id_medicationstatement",
+  "existing": "id_medicationstatement",
+  "keys": [
+   [
+    "no_resep",
+    "no_resep"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,resep_dokter.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_penyerahan,resep_obat.jam_penyerahan,resep_dokter.jml,satu_sehat_medication.id_medication,resep_dokter.aturan_pakai,resep_dokter.no_resep,ifnull(satu_sehat_medicationstatement.id_medicationstatement,'') as id_medicationstatement from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join resep_dokter on resep_dokter.no_resep=resep_obat.no_resep inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=resep_dokter.kode_brng inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationstatement on satu_sehat_medicationstatement.no_resep=resep_dokter.no_resep and satu_sehat_medicationstatement.kode_brng=resep_dokter.kode_brng where reg_periksa.status_lanjut='Ralan' and resep_obat.tgl_penyerahan<>'0000-00-00' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationStatement",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/medicationstatement/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}-{{kode_brng}}"
+    }
+   ],
+   "status": "completed",
+   "category": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/medication-statement-category",
+      "code": "outpatient",
+      "display": "Outpatient"
+     }
+    ]
+   },
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "dosage": [
+    {
+     "text": "{{aturan_pakai}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ],
+   "dateAsserted": "{{waktu:tgl_penyerahan:jam_penyerahan}}",
+   "informationSource": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "context": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "note": [
+    {
+     "text": "Sudah dilakukan proses telaah obat oleh petugas dan obat sudah diserahkan ke pasien"
+    }
+   ]
+  },
+  "required": [
+   "id_medication",
+   "route_system",
+   "route_code",
+   "denominator_system",
+   "denominator_code",
+   "tgl_penyerahan",
+   "jam_penyerahan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "pernyataan-penggunaan-obat-2",
+  "group": "Obat",
+  "stage": 2,
+  "label": "Pernyataan penggunaan obat",
+  "title": "Dipakai: {obat_display} · resep {no_resep}",
+  "table": "satu_sehat_medicationstatement",
+  "idColumn": "id_medicationstatement",
+  "existing": "id_medicationstatement",
+  "keys": [
+   [
+    "no_resep",
+    "no_resep"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,resep_dokter.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_penyerahan,resep_obat.jam_penyerahan,resep_dokter.jml,satu_sehat_medication.id_medication,resep_dokter.aturan_pakai,resep_dokter.no_resep,ifnull(satu_sehat_medicationstatement.id_medicationstatement,'') as id_medicationstatement from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join resep_dokter on resep_dokter.no_resep=resep_obat.no_resep inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=resep_dokter.kode_brng inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationstatement on satu_sehat_medicationstatement.no_resep=resep_dokter.no_resep and satu_sehat_medicationstatement.kode_brng=resep_dokter.kode_brng where reg_periksa.status_lanjut='Ranap' and resep_obat.tgl_penyerahan<>'0000-00-00' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationStatement",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/medicationstatement/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}-{{kode_brng}}"
+    }
+   ],
+   "status": "completed",
+   "category": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/medication-statement-category",
+      "code": "inpatient",
+      "display": "Inpatient"
+     }
+    ]
+   },
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "dosage": [
+    {
+     "text": "{{aturan_pakai}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ],
+   "dateAsserted": "{{waktu:tgl_penyerahan:jam_penyerahan}}",
+   "informationSource": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "context": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "note": [
+    {
+     "text": "Sudah dilakukan proses telaah obat oleh petugas dan obat sudah diserahkan ke pasien"
+    }
+   ]
+  },
+  "required": [
+   "id_medication",
+   "route_system",
+   "route_code",
+   "denominator_system",
+   "denominator_code",
+   "tgl_penyerahan",
+   "jam_penyerahan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "pernyataan-penggunaan-obat-3",
+  "group": "Obat",
+  "stage": 2,
+  "label": "Pernyataan penggunaan obat",
+  "title": "Dipakai: {obat_display} · resep {no_resep}",
+  "table": "satu_sehat_medicationstatement_racikan",
+  "idColumn": "id_medicationstatement",
+  "existing": "id_medicationstatement",
+  "keys": [
+   [
+    "no_resep",
+    "no_resep"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ],
+   [
+    "no_racik",
+    "no_racik"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,resep_dokter_racikan_detail.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_penyerahan,resep_obat.jam_penyerahan,resep_dokter_racikan_detail.jml,satu_sehat_medication.id_medication,resep_dokter_racikan.aturan_pakai,resep_dokter_racikan.no_resep,ifnull(satu_sehat_medicationstatement_racikan.id_medicationstatement,'') as id_medicationstatement, resep_dokter_racikan_detail.no_racik from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join resep_dokter_racikan on resep_dokter_racikan.no_resep=resep_obat.no_resep inner join resep_dokter_racikan_detail on resep_dokter_racikan_detail.no_resep=resep_dokter_racikan.no_resep and resep_dokter_racikan_detail.no_racik=resep_dokter_racikan.no_racik inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=resep_dokter_racikan_detail.kode_brng inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationstatement_racikan on satu_sehat_medicationstatement_racikan.no_resep=resep_dokter_racikan_detail.no_resep and satu_sehat_medicationstatement_racikan.kode_brng=resep_dokter_racikan_detail.kode_brng and satu_sehat_medicationstatement_racikan.no_racik=resep_dokter_racikan_detail.no_racik where reg_periksa.status_lanjut='Ralan' and resep_obat.tgl_penyerahan<>'0000-00-00' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationStatement",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/medicationstatement/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}-{{kode_brng}}-{{no_racik}}"
+    }
+   ],
+   "status": "completed",
+   "category": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/medication-statement-category",
+      "code": "outpatient",
+      "display": "Outpatient"
+     }
+    ]
+   },
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "dosage": [
+    {
+     "text": "{{aturan_pakai}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ],
+   "dateAsserted": "{{waktu:tgl_penyerahan:jam_penyerahan}}",
+   "informationSource": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "context": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "note": [
+    {
+     "text": "Sudah dilakukan proses telaah obat oleh petugas dan obat sudah diserahkan ke pasien"
+    }
+   ]
+  },
+  "required": [
+   "id_medication",
+   "route_system",
+   "route_code",
+   "denominator_system",
+   "denominator_code",
+   "tgl_penyerahan",
+   "jam_penyerahan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "pernyataan-penggunaan-obat-4",
+  "group": "Obat",
+  "stage": 2,
+  "label": "Pernyataan penggunaan obat",
+  "title": "Dipakai: {obat_display} · resep {no_resep}",
+  "table": "satu_sehat_medicationstatement_racikan",
+  "idColumn": "id_medicationstatement",
+  "existing": "id_medicationstatement",
+  "keys": [
+   [
+    "no_resep",
+    "no_resep"
+   ],
+   [
+    "kode_brng",
+    "kode_brng"
+   ],
+   [
+    "no_racik",
+    "no_racik"
+   ]
+  ],
+  "practitioner": "",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,satu_sehat_encounter.id_encounter,satu_sehat_mapping_obat.obat_code,satu_sehat_mapping_obat.obat_system,resep_dokter_racikan_detail.kode_brng,satu_sehat_mapping_obat.obat_display,satu_sehat_mapping_obat.form_code,satu_sehat_mapping_obat.form_system,satu_sehat_mapping_obat.form_display,satu_sehat_mapping_obat.route_code,satu_sehat_mapping_obat.route_system,satu_sehat_mapping_obat.route_display,satu_sehat_mapping_obat.denominator_code,satu_sehat_mapping_obat.denominator_system,resep_obat.tgl_penyerahan,resep_obat.jam_penyerahan,resep_dokter_racikan_detail.jml,satu_sehat_medication.id_medication,resep_dokter_racikan.aturan_pakai,resep_dokter_racikan.no_resep,ifnull(satu_sehat_medicationstatement_racikan.id_medicationstatement,'') as id_medicationstatement, resep_dokter_racikan_detail.no_racik from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join resep_dokter_racikan on resep_dokter_racikan.no_resep=resep_obat.no_resep inner join resep_dokter_racikan_detail on resep_dokter_racikan_detail.no_resep=resep_dokter_racikan.no_resep and resep_dokter_racikan_detail.no_racik=resep_dokter_racikan.no_racik inner join satu_sehat_mapping_obat on satu_sehat_mapping_obat.kode_brng=resep_dokter_racikan_detail.kode_brng inner join satu_sehat_medication on satu_sehat_medication.kode_brng=satu_sehat_mapping_obat.kode_brng left join satu_sehat_medicationstatement_racikan on satu_sehat_medicationstatement_racikan.no_resep=resep_dokter_racikan_detail.no_resep and satu_sehat_medicationstatement_racikan.kode_brng=resep_dokter_racikan_detail.kode_brng and satu_sehat_medicationstatement_racikan.no_racik=resep_dokter_racikan_detail.no_racik where reg_periksa.status_lanjut='Ranap' and resep_obat.tgl_penyerahan<>'0000-00-00' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "MedicationStatement",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/medicationstatement/{{org}}",
+     "use": "official",
+     "value": "{{no_resep}}-{{kode_brng}}-{{no_racik}}"
+    }
+   ],
+   "status": "completed",
+   "category": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/medication-statement-category",
+      "code": "inpatient",
+      "display": "Inpatient"
+     }
+    ]
+   },
+   "medicationReference": {
+    "reference": "Medication/{{id_medication}}",
+    "display": "{{obat_display}}"
+   },
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "dosage": [
+    {
+     "text": "{{aturan_pakai}}",
+     "timing": {
+      "repeat": {
+       "frequency": "{{#@frekuensi}}",
+       "period": 1,
+       "periodUnit": "d"
+      }
+     },
+     "route": {
+      "coding": [
+       {
+        "system": "{{route_system}}",
+        "code": "{{route_code}}",
+        "display": "{{route_display}}"
+       }
+      ]
+     },
+     "doseAndRate": [
+      {
+       "doseQuantity": {
+        "value": "{{#@takaran}}",
+        "unit": "{{denominator_code}}",
+        "system": "{{denominator_system}}",
+        "code": "{{denominator_code}}"
+       }
+      }
+     ]
+    }
+   ],
+   "dateAsserted": "{{waktu:tgl_penyerahan:jam_penyerahan}}",
+   "informationSource": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "context": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "note": [
+    {
+     "text": "Sudah dilakukan proses telaah obat oleh petugas dan obat sudah diserahkan ke pasien"
+    }
+   ]
+  },
+  "required": [
+   "id_medication",
+   "route_system",
+   "route_code",
+   "denominator_system",
+   "denominator_code",
+   "tgl_penyerahan",
+   "jam_penyerahan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "telaah-farmasi-1",
+  "group": "Telaah farmasi",
+  "stage": 1,
+  "label": "Telaah farmasi",
+  "title": "Telaah resep {no_resep}",
+  "table": "satu_sehat_questionresponse_telaah_farmasi",
+  "idColumn": "id_questionresponse",
+  "existing": "id_questionresponse",
+  "keys": [
+   [
+    "no_resep",
+    "no_resep"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,pegawai.nama,pegawai.no_ktp as ktppraktisi,satu_sehat_encounter.id_encounter,resep_obat.tgl_peresepan,resep_obat.jam_peresepan,resep_obat.no_resep,ifnull(satu_sehat_questionresponse_telaah_farmasi.id_questionresponse,'') as id_questionresponse,telaah_farmasi.resep_identifikasi_pasien,telaah_farmasi.resep_ket_identifikasi_pasien,telaah_farmasi.resep_tepat_obat,telaah_farmasi.resep_ket_tepat_obat,telaah_farmasi.resep_tepat_dosis,telaah_farmasi.resep_ket_tepat_dosis,telaah_farmasi.resep_tepat_cara_pemberian,telaah_farmasi.resep_ket_tepat_cara_pemberian,telaah_farmasi.resep_tepat_waktu_pemberian,telaah_farmasi.resep_ket_tepat_waktu_pemberian,telaah_farmasi.resep_ada_tidak_duplikasi_obat,telaah_farmasi.resep_ket_ada_tidak_duplikasi_obat,telaah_farmasi.resep_interaksi_obat,telaah_farmasi.resep_ket_interaksi_obat,telaah_farmasi.resep_kontra_indikasi_obat,telaah_farmasi.resep_ket_kontra_indikasi_obat,telaah_farmasi.obat_tepat_pasien,telaah_farmasi.obat_tepat_obat,telaah_farmasi.obat_tepat_dosis,telaah_farmasi.obat_tepat_cara_pemberian,telaah_farmasi.obat_tepat_waktu_pemberian from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis inner join resep_obat on reg_periksa.no_rawat=resep_obat.no_rawat inner join telaah_farmasi on telaah_farmasi.no_resep=resep_obat.no_resep inner join pegawai on telaah_farmasi.nip=pegawai.nik left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat left join satu_sehat_questionresponse_telaah_farmasi on satu_sehat_questionresponse_telaah_farmasi.no_resep=resep_obat.no_resep where reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "QuestionnaireResponse",
+   "status": "completed",
+   "authored": "{{waktu:tgl_peresepan:jam_peresepan}}",
+   "subject": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "source": {
+    "reference": "Patient/{{patient}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}"
+   },
+   "author": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   },
+   "item": [
+    {
+     "linkId": "identitas",
+     "text": "Identitas",
+     "item": [
+      {
+       "linkId": "no-rawat",
+       "text": "No. Rawat",
+       "answer": [
+        {
+         "valueString": "{{no_rawat}}"
+        }
+       ]
+      },
+      {
+       "linkId": "no-rm",
+       "text": "No. RM",
+       "answer": [
+        {
+         "valueString": "{{no_rkm_medis}}"
+        }
+       ]
+      },
+      {
+       "linkId": "no-resep",
+       "text": "No. Resep",
+       "answer": [
+        {
+         "valueString": "{{no_resep}}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "linkId": "telaah-resep",
+     "text": "Pengkajian Resep",
+     "item": [
+      {
+       "linkId": "tr-1-tepat-identifikasi-pasien",
+       "text": "1. Tepat Identifikasi Pasien",
+       "answer": [
+        {
+         "valueString": "{{resep_identifikasi_pasien}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-1-tepat-identifikasi-pasien-ket",
+       "text": "Keterangan",
+       "answer": [
+        {
+         "valueString": "{{resep_ket_identifikasi_pasien}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-2-tepat-obat",
+       "text": "2. Tepat Obat",
+       "answer": [
+        {
+         "valueString": "{{resep_tepat_obat}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-2-tepat-obat-ket",
+       "text": "Keterangan",
+       "answer": [
+        {
+         "valueString": "{{resep_ket_tepat_obat}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-3-tepat-dosis",
+       "text": "3. Tepat Dosis",
+       "answer": [
+        {
+         "valueString": "{{resep_tepat_dosis}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-3-tepat-dosis-ket",
+       "text": "Keterangan",
+       "answer": [
+        {
+         "valueString": "{{resep_ket_tepat_dosis}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-4-tepat-cara-pemberian",
+       "text": "4. Tepat Cara Pemberian",
+       "answer": [
+        {
+         "valueString": "{{resep_tepat_cara_pemberian}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-4-tepat-cara-pemberian-ket",
+       "text": "Keterangan",
+       "answer": [
+        {
+         "valueString": "{{resep_ket_tepat_cara_pemberian}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-5-tepat-waktu-pemberian",
+       "text": "5. Tepat Waktu Pemberian",
+       "answer": [
+        {
+         "valueString": "{{resep_tepat_waktu_pemberian}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-5-tepat-waktu-pemberian-ket",
+       "text": "Keterangan",
+       "answer": [
+        {
+         "valueString": "{{resep_ket_tepat_waktu_pemberian}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-6-duplikasi-obat",
+       "text": "6. Ada Tidak Duplikasi Obat",
+       "answer": [
+        {
+         "valueString": "{{resep_ada_tidak_duplikasi_obat}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-6-duplikasi-obat-ket",
+       "text": "Keterangan",
+       "answer": [
+        {
+         "valueString": "{{resep_ket_ada_tidak_duplikasi_obat}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-7-interaksi-obat",
+       "text": "7. Interaksi Obat",
+       "answer": [
+        {
+         "valueString": "{{resep_interaksi_obat}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-7-interaksi-obat-ket",
+       "text": "Keterangan",
+       "answer": [
+        {
+         "valueString": "{{resep_ket_interaksi_obat}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-8-kontra-indikasi-obat",
+       "text": "8. Kontra Indikasi Obat",
+       "answer": [
+        {
+         "valueString": "{{resep_kontra_indikasi_obat}}"
+        }
+       ]
+      },
+      {
+       "linkId": "tr-8-kontra-indikasi-obat-ket",
+       "text": "Keterangan",
+       "answer": [
+        {
+         "valueString": "{{resep_ket_kontra_indikasi_obat}}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "linkId": "telaah-obat",
+     "text": "Pengkajian Obat",
+     "item": [
+      {
+       "linkId": "to-1-tepat-pasien",
+       "text": "1. Tepat Pasien",
+       "answer": [
+        {
+         "valueString": "{{obat_tepat_pasien}}"
+        }
+       ]
+      },
+      {
+       "linkId": "to-2-tepat-obat",
+       "text": "2. Tepat Obat",
+       "answer": [
+        {
+         "valueString": "{{obat_tepat_obat}}"
+        }
+       ]
+      },
+      {
+       "linkId": "to-3-tepat-dosis",
+       "text": "3. Tepat Dosis",
+       "answer": [
+        {
+         "valueString": "{{obat_tepat_dosis}}"
+        }
+       ]
+      },
+      {
+       "linkId": "to-4-tepat-cara-pemberian",
+       "text": "4. Tepat Cara Pemberian",
+       "answer": [
+        {
+         "valueString": "{{obat_tepat_cara_pemberian}}"
+        }
+       ]
+      },
+      {
+       "linkId": "to-5-tepat-waktu-pemberian",
+       "text": "5. Tepat Waktu Pemberian",
+       "answer": [
+        {
+         "valueString": "{{obat_tepat_waktu_pemberian}}"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "required": [
+   "tgl_peresepan",
+   "jam_peresepan"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "alergi-1",
+  "group": "Alergi",
+  "stage": 1,
+  "label": "Alergi",
+  "title": "Alergi {alergi} · {tgl_perawatan}",
+  "table": "satu_sehat_allergy_intolerance",
+  "idColumn": "id_allergy_intolerance",
+  "existing": "satu_sehat_allergy_intolerance",
+  "keys": [
+   [
+    "no_rawat",
+    "no_rawat"
+   ],
+   [
+    "tgl_perawatan",
+    "tgl_perawatan"
+   ],
+   [
+    "jam_rawat",
+    "jam_rawat"
+   ],
+   [
+    "status",
+    "'Ralan'"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,satu_sehat_encounter.id_encounter,pemeriksaan_ralan.alergi,pegawai.nama,pegawai.no_ktp as ktppraktisi,pemeriksaan_ralan.tgl_perawatan,pemeriksaan_ralan.jam_rawat,ifnull(satu_sehat_allergy_intolerance.id_allergy_intolerance,'') as satu_sehat_allergy_intolerance from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join pemeriksaan_ralan on pemeriksaan_ralan.no_rawat=reg_periksa.no_rawat inner join pegawai on pemeriksaan_ralan.nip=pegawai.nik left join satu_sehat_allergy_intolerance on satu_sehat_allergy_intolerance.no_rawat=pemeriksaan_ralan.no_rawat and satu_sehat_allergy_intolerance.tgl_perawatan=pemeriksaan_ralan.tgl_perawatan and satu_sehat_allergy_intolerance.jam_rawat=pemeriksaan_ralan.jam_rawat where pemeriksaan_ralan.alergi<>'' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "AllergyIntolerance",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/allergy/{{org}}",
+     "value": "{{no_rawat}}"
+    }
+   ],
+   "clinicalStatus": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+      "code": "active",
+      "display": "Active"
+     }
+    ]
+   },
+   "verificationStatus": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification",
+      "code": "confirmed",
+      "display": "Confirmed"
+     }
+    ]
+   },
+   "category": [
+    "{{@alergi_category}}"
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{@alergi_coding_system}}",
+      "code": "{{@alergi_coding_code}}",
+      "display": "{{@alergi_coding_display}}"
+     }
+    ],
+    "text": "{{@alergi_text}}"
+   },
+   "patient": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Kunjungan {{nm_pasien}} pada tanggal {{tgl_registrasi}} {{jam_reg}} dengan nomor kunjungan {{no_rawat}}"
+   },
+   "recordedDate": "{{waktu:tgl_perawatan:jam_rawat}}",
+   "recorder": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   }
+  },
+  "required": [
+   "tgl_perawatan",
+   "jam_rawat"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ },
+ {
+  "name": "alergi-2",
+  "group": "Alergi",
+  "stage": 1,
+  "label": "Alergi",
+  "title": "Alergi {alergi} · {tgl_perawatan}",
+  "table": "satu_sehat_allergy_intolerance",
+  "idColumn": "id_allergy_intolerance",
+  "existing": "satu_sehat_allergy_intolerance",
+  "keys": [
+   [
+    "no_rawat",
+    "no_rawat"
+   ],
+   [
+    "tgl_perawatan",
+    "tgl_perawatan"
+   ],
+   [
+    "jam_rawat",
+    "jam_rawat"
+   ],
+   [
+    "status",
+    "'Ranap'"
+   ]
+  ],
+  "practitioner": "ktppraktisi",
+  "sql": "select reg_periksa.no_rawat as ss_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.no_ktp,satu_sehat_encounter.id_encounter,pemeriksaan_ranap.alergi,pegawai.nama,pegawai.no_ktp as ktppraktisi,pemeriksaan_ranap.tgl_perawatan,pemeriksaan_ranap.jam_rawat,ifnull(satu_sehat_allergy_intolerance.id_allergy_intolerance,'') as satu_sehat_allergy_intolerance from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat inner join pemeriksaan_ranap on pemeriksaan_ranap.no_rawat=reg_periksa.no_rawat inner join pegawai on pemeriksaan_ranap.nip=pegawai.nik left join satu_sehat_allergy_intolerance on satu_sehat_allergy_intolerance.no_rawat=pemeriksaan_ranap.no_rawat and satu_sehat_allergy_intolerance.tgl_perawatan=pemeriksaan_ranap.tgl_perawatan and satu_sehat_allergy_intolerance.jam_rawat=pemeriksaan_ranap.jam_rawat where pemeriksaan_ranap.alergi<>'' and reg_periksa.no_rawat in (/*DAFTAR*/)",
+  "template": {
+   "resourceType": "AllergyIntolerance",
+   "identifier": [
+    {
+     "system": "http://sys-ids.kemkes.go.id/allergy/{{org}}",
+     "value": "{{no_rawat}}"
+    }
+   ],
+   "clinicalStatus": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+      "code": "active",
+      "display": "Active"
+     }
+    ]
+   },
+   "verificationStatus": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification",
+      "code": "confirmed",
+      "display": "Confirmed"
+     }
+    ]
+   },
+   "category": [
+    "{{@alergi_category}}"
+   ],
+   "code": {
+    "coding": [
+     {
+      "system": "{{@alergi_coding_system}}",
+      "code": "{{@alergi_coding_code}}",
+      "display": "{{@alergi_coding_display}}"
+     }
+    ],
+    "text": "{{@alergi_text}}"
+   },
+   "patient": {
+    "reference": "Patient/{{patient}}",
+    "display": "{{nm_pasien}}"
+   },
+   "encounter": {
+    "reference": "Encounter/{{id_encounter}}",
+    "display": "Kunjungan {{nm_pasien}} pada tanggal {{tgl_registrasi}} {{jam_reg}} dengan nomor kunjungan {{no_rawat}}"
+   },
+   "recordedDate": "{{waktu:tgl_perawatan:jam_rawat}}",
+   "recorder": {
+    "reference": "Practitioner/{{practitioner}}",
+    "display": "{{nama}}"
+   }
+  },
+  "required": [
+   "tgl_perawatan",
+   "jam_rawat"
+  ],
+  "waitColumn": "",
+  "waitUnlessEmpty": "",
+  "waitText": ""
+ }
+]

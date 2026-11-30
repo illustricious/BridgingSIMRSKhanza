@@ -1,0 +1,29 @@
+name: Rust CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/package-windows.ps1
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: sh tools/package-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BridgingSIMRSKhanza-${{ runner.os }}
+          path: dist/

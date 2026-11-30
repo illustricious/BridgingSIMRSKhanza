@@ -1,0 +1,33 @@
+[Unit]
+Description=SIMRS Bridging Service (standalone Rust)
+After=network-online.target
+Wants=network-online.target
+Conflicts=simrs-bridging.service
+
+[Service]
+Type=simple
+User=bridging
+Group=bridging
+Environment=SIMRS_BRIDGING_DATA=/var/lib/simrs-bridging-rust
+Environment=SIMRS_KHANZA_XML=/etc/simrs-bridging-rust/database.xml
+Environment=TZ=Asia/Jakarta
+# Pengaturan tambahan, mis. SIMRS_DB_TLS=wajib. Berkas ini boleh tidak ada.
+EnvironmentFile=-/etc/default/simrs-bridging-rust
+# Modul diatur dengan "bridging-rust modul"; bawaannya semua aktif.
+ExecStart=/opt/simrs-bridging-rust/bridging jalan
+Restart=on-failure
+RestartSec=30
+# SIGTERM hanya ke program utama, supaya klien mariadb yang sedang mencatat ID tidak ikut
+# dimatikan; sisanya dimatikan paksa sesudah TimeoutStopSec.
+KillMode=mixed
+TimeoutStopSec=120
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StateDirectory=simrs-bridging-rust
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target
