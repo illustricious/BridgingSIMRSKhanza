@@ -2,6 +2,8 @@
 # Install or update the standalone Rust SIMRS bridging service.
 # First install: sudo sh pasang-rust.sh /path/to/setting/database.xml
 # Update:        sudo sh pasang-rust.sh
+# Service langsung di-enable dan dinyalakan (ikut nyala saat server boot).
+# Pasang tanpa menyalakan: sudo SIMRS_PASANG_SAJA=1 sh pasang-rust.sh ...
 set -eu
 
 fail() { echo "GAGAL: $*" >&2; exit 1; }
@@ -67,6 +69,18 @@ else
     fail "letakkan database.xml di folder skrip atau berikan path: sudo sh pasang-rust.sh /path/database.xml"
 fi
 
+# Pengaturan tambahan service. Dibuat sekali dengan bawaan aman; tidak ditimpa saat update.
+if [ ! -e /etc/default/simrs-bridging ]; then
+    cat > /etc/default/simrs-bridging <<'EOF'
+# Pengaturan SIMRS bridging (dibaca systemd dan perintah simrs-bridging).
+# Lihat docs/PERUBAHAN-2026-12-08.md untuk daftar lengkap.
+# Satu proses mariadb per query (sesi tetap masih uji coba).
+SIMRS_DB_SESI=0
+# Batas bawah tanggal sapuan semua riwayat, mis. 2025-01-01. Kosong = semua.
+#SIMRS_SAPUAN_MULAI=
+EOF
+    chmod 644 /etc/default/simrs-bridging
+fi
 # Extra settings shared with the service, e.g. SIMRS_DB_TLS.
 [ ! -r /etc/default/simrs-bridging ] || . /etc/default/simrs-bridging
 
@@ -108,12 +122,24 @@ EOF
 chmod 755 /usr/local/bin/simrs-bridging
 
 systemctl daemon-reload
-if systemctl is-active --quiet simrs-bridging; then
-    systemctl restart simrs-bridging
-    echo "Binary Rust diperbarui; service dimulai ulang. Pantau: sudo journalctl -u simrs-bridging -f -o cat"
+if [ "${SIMRS_PASANG_SAJA:-0}" = 1 ]; then
+    echo "Rust bridge terpasang dan pemeriksaan database berhasil. Service belum dinyalakan (SIMRS_PASANG_SAJA=1)."
+    echo "Nyalakan: sudo systemctl enable --now simrs-bridging"
 else
-    echo "Rust bridge terpasang dan pemeriksaan database berhasil. Service belum dinyalakan."
-    echo "Atur modul bila perlu, lalu jalankan: sudo systemctl enable --now simrs-bridging"
+    systemctl enable simrs-bridging >/dev/null
+    if systemctl is-active --quiet simrs-bridging; then
+        systemctl restart simrs-bridging
+        echo "Binary Rust diperbarui; service dimulai ulang."
+    else
+        systemctl start simrs-bridging
+        echo "Rust bridge terpasang, di-enable, dan dinyalakan."
+    fi
+    sleep 5
+    if ! systemctl is-active --quiet simrs-bridging; then
+        journalctl -u simrs-bridging -n 30 --no-pager -o cat >&2 || true
+        fail "service tidak aktif setelah dinyalakan; lihat log di atas."
+    fi
+    echo "Service aktif dan ikut nyala saat boot. Pantau: sudo journalctl -u simrs-bridging -f -o cat"
 fi
 echo
 /usr/local/bin/simrs-bridging modul || echo "Pengaturan modul tidak terbaca."

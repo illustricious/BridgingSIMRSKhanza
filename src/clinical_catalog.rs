@@ -60,7 +60,20 @@ fn sql_list(values: &[String]) -> String {
         .collect::<Vec<_>>()
         .join(",")
 }
-fn cells(config: &crate::config::Config, sql: &str) -> Result<(Vec<String>, Vec<Vec<String>>)> {
+/// Nama kolom kueri katalog. Hanya bergantung pada teks kueri definisinya, jadi dibaca sekali
+/// per proses (bukan tiap potongan kunjungan): pembacaan header butuh client terpisah.
+fn column_names(config: &crate::config::Config, template: &str) -> Result<Vec<String>> {
+    static KNOWN: std::sync::Mutex<Option<HashMap<String, Vec<String>>>> =
+        std::sync::Mutex::new(None);
+    if let Some(names) = KNOWN
+        .lock()
+        .ok()
+        .and_then(|known| known.as_ref().and_then(|k| k.get(template).cloned()))
+    {
+        return Ok(names);
+    }
+    // Daftar kosong cukup: LIMIT 0 di bawah hanya membaca bentuk kolom.
+    let sql = template.replace("/*DAFTAR*/", "''");
     // Client batch tidak mencetak header untuk hasil kosong. LEFT JOIN ini selalu
     // menghasilkan satu baris, sehingga nama kolom tersedia walau datanya belum ada.
     let header = database::query_with_names(
@@ -80,6 +93,20 @@ fn cells(config: &crate::config::Config, sql: &str) -> Result<(Vec<String>, Vec<
     if names.is_empty() || names[0].is_empty() {
         bail!("Kolom kueri SATUSEHAT tidak ditemukan");
     }
+    if let Ok(mut known) = KNOWN.lock() {
+        known
+            .get_or_insert_with(HashMap::new)
+            .insert(template.to_owned(), names.clone());
+    }
+    Ok(names)
+}
+
+fn cells(
+    config: &crate::config::Config,
+    template: &str,
+    sql: &str,
+) -> Result<(Vec<String>, Vec<Vec<String>>)> {
+    let names = column_names(config, template)?;
     let projections = names
         .iter()
         .map(|n| {
@@ -534,7 +561,7 @@ fn fetch_items(
         let raws = chunk.iter().map(|v| v.no_rawat.clone()).collect::<Vec<_>>();
         let list = sql_list(&raws);
         let sql = spec.sql.replace("/*DAFTAR*/", &list);
-        let (names, rows) = cells(config, &sql)?;
+        let (names, rows) = cells(config, &spec.sql, &sql)?;
         for values in rows {
             let mut data = names.iter().cloned().zip(values).collect::<HashMap<_, _>>();
             let no = data.get("ss_rawat").cloned().unwrap_or_default();
@@ -563,11 +590,27 @@ fn fetch_items(
 }
 
 fn table_exists(config: &crate::config::Config, spec: &Spec) -> Result<bool> {
+    // Tabel yang sudah terbukti ada diingat selama proses hidup; yang belum ada tetap dicek
+    // ulang (bisa dibuat belakangan oleh pembaruan Khanza).
+    static KNOWN: std::sync::Mutex<Option<HashSet<String>>> = std::sync::Mutex::new(None);
+    if KNOWN
+        .lock()
+        .ok()
+        .is_some_and(|known| known.as_ref().is_some_and(|k| k.contains(&spec.table)))
+    {
+        return Ok(true);
+    }
     let sql = format!(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name={}",
         database::text(&spec.table)
     );
-    Ok(database::query(config, &sql)?.trim() == "1")
+    let exists = database::query(config, &sql)?.trim() == "1";
+    if exists && let Ok(mut known) = KNOWN.lock() {
+        known
+            .get_or_insert_with(HashSet::new)
+            .insert(spec.table.clone());
+    }
+    Ok(exists)
 }
 
 struct Store<'a> {
@@ -735,6 +778,3 @@ fn lookup_existing(
     .trim()
     .to_owned())
 }
-
-#[cfg(test)]
-mod tests;

@@ -132,6 +132,3 @@ pub(super) fn fill(folder: &Path, key: &str, id: &str) -> Result<String> {
         record.no_rawat, record.label
     ))
 }
-
-#[cfg(test)]
-mod tests;

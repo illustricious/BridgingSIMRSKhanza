@@ -1,6 +1,6 @@
 use crate::{
     database,
-    delivery::{self, IdStore, Prepared, Sender},
+    delivery::{self, IdStore, ParentCode, Prepared, Sender},
     satusehat::{Api, NIK_SYSTEM, Visit},
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -31,6 +31,10 @@ struct Item {
     examination: String,
     id: String,
     priority: i32,
+    /// Diagnosa: kode induk WHO dan namanya, dipakai bila SATUSEHAT tidak mengenal `code`
+    /// (mis. R10.49 dari ICD-10 IM menjadi R10.4). Kosong bila tidak ada.
+    parent_code: String,
+    parent_name: String,
 }
 #[derive(Clone, Copy)]
 struct Vital {
@@ -233,6 +237,8 @@ fn read(config: &crate::config::Config, visits: &[Visit]) -> Result<Vec<Item>> {
                 examination: String::new(),
                 id: c[5].clone(),
                 priority: c[4].parse().unwrap_or(1),
+                parent_code: c[6].trim().into(),
+                parent_name: c[7].trim().into(),
             });
         }
         let sql = format!(
@@ -262,6 +268,8 @@ fn read(config: &crate::config::Config, visits: &[Visit]) -> Result<Vec<Item>> {
                 examination: String::new(),
                 id: c[5].clone(),
                 priority: c[4].parse().unwrap_or(1),
+                parent_code: String::new(),
+                parent_name: String::new(),
             });
         }
         let mut kinds: Vec<(
@@ -357,6 +365,8 @@ fn read(config: &crate::config::Config, visits: &[Visit]) -> Result<Vec<Item>> {
                         examination: c[8].clone(),
                         id: c[9].clone(),
                         priority: 1,
+                        parent_code: String::new(),
+                        parent_name: String::new(),
                     });
                 }
             }
@@ -419,7 +429,32 @@ fn fingerprint_content(item: &Item, v: &Visit, org: &str) -> String {
     if item.code == "kesadaran" {
         content.push_str("|format-2");
     }
+    // Diagnosa yang dulu ditolak sebelum ada cadangan kode induk mendapat satu kesempatan lagi.
+    if has_parent(item) {
+        content.push_str("|induk-v1");
+    }
     content
+}
+/// Diagnosa yang punya kode induk WHO berbeda dan bernama.
+fn has_parent(item: &Item) -> bool {
+    item.group == "Diagnosa"
+        && !item.parent_code.is_empty()
+        && !item.parent_name.is_empty()
+        && item.parent_code != item.code
+}
+/// Diagnosa yang diterima SATUSEHAT memakai kode induk, menurut catatan kirimnya.
+fn accepted_as(item: &Item, issue: Option<&str>) -> Item {
+    let mut stored = item.clone();
+    if let Some(note) = issue.and_then(|i| i.strip_prefix(delivery::PARENT_ISSUE))
+        && let Some((original, parent)) = note.split_once('>')
+        && original == item.code
+        && parent == item.parent_code
+        && !item.parent_name.is_empty()
+    {
+        stored.code = item.parent_code.clone();
+        stored.value = item.parent_name.clone();
+    }
+    stored
 }
 fn save(config: &crate::config::Config, item: &Item, id: &str) -> Result<()> {
     let (mut columns, mut values): (Vec<_>, Vec<_>) = key_columns(item)
@@ -656,9 +691,11 @@ pub fn run(
         }
         if !item.id.is_empty() {
             if item.group == "Diagnosa" {
+                // Kesan klinis merujuk kode yang benar-benar diterima SATUSEHAT.
+                let stored = accepted_as(&item, sender.last_issue(&journal_key(&item)));
                 conditions
                     .entry((item.no.clone(), item.status.clone()))
-                    .or_insert(item);
+                    .or_insert(stored);
             }
             continue;
         }
@@ -719,14 +756,31 @@ pub fn run(
                     String::new()
                 };
                 // Data yang belum bisa dibentuk menunggu perbaikan atau diagnosanya.
-                Ok(payload(&item, v, &patient, &practitioner, org, condition)
-                    .map_or(Prepared::Waiting, Prepared::Ready))
+                let Ok(main) = payload(&item, v, &patient, &practitioner, org, condition) else {
+                    return Ok(Prepared::Waiting);
+                };
+                if has_parent(&item) {
+                    let mut parent = item.clone();
+                    parent.code = item.parent_code.clone();
+                    parent.value = item.parent_name.clone();
+                    if let Ok(fallback) = payload(&parent, v, &patient, &practitioner, org, None) {
+                        return Ok(Prepared::WithParent(
+                            main,
+                            ParentCode {
+                                code: item.code.clone(),
+                                parent: item.parent_code.clone(),
+                                payload: fallback,
+                            },
+                        ));
+                    }
+                }
+                Ok(Prepared::Ready(main))
             },
         )?;
         if item.group == "Diagnosa"
             && let Some(id) = delivery.id()
         {
-            let mut stored = item.clone();
+            let mut stored = accepted_as(&item, sender.last_issue(&key));
             stored.id = id.into();
             conditions
                 .entry((item.no.clone(), item.status.clone()))
@@ -738,4 +792,83 @@ pub fn run(
 }
 
 #[cfg(test)]
-mod tests;
+mod parent_code_tests {
+    use super::*;
+
+    fn diagnosis(code: &str, parent: &str, parent_name: &str) -> Item {
+        Item {
+            group: "Diagnosa",
+            label: "Diagnosa",
+            resource: "Condition",
+            table: "satu_sehat_condition",
+            id_col: "id_condition",
+            no: "UJI/1".into(),
+            status: "Ralan".into(),
+            code: code.into(),
+            date: String::new(),
+            time: String::new(),
+            value: "Nyeri perut (IM)".into(),
+            staff_nik: String::new(),
+            staff_name: String::new(),
+            complaint: String::new(),
+            examination: String::new(),
+            id: String::new(),
+            priority: 1,
+            parent_code: parent.into(),
+            parent_name: parent_name.into(),
+        }
+    }
+
+    #[test]
+    fn parent_is_used_only_when_different_and_named() {
+        assert!(has_parent(&diagnosis(
+            "R10.49",
+            "R10.4",
+            "Other abdominal pain"
+        )));
+        assert!(!has_parent(&diagnosis(
+            "R10.4",
+            "R10.4",
+            "Other abdominal pain"
+        )));
+        assert!(!has_parent(&diagnosis("R10.49", "R10.4", "")));
+        assert!(!has_parent(&diagnosis("R10.49", "", "")));
+    }
+
+    #[test]
+    fn impression_refers_to_code_actually_accepted() {
+        let item = diagnosis("R10.49", "R10.4", "Other abdominal pain");
+        let parent = accepted_as(&item, Some("induk:R10.49>R10.4"));
+        assert_eq!(
+            (parent.code.as_str(), parent.value.as_str()),
+            ("R10.4", "Other abdominal pain")
+        );
+        let original = accepted_as(&item, Some(""));
+        assert_eq!(original.code, "R10.49");
+        // Catatan untuk kode lain tidak boleh mengubah diagnosa ini.
+        assert_eq!(accepted_as(&item, Some("induk:A09.0>A09")).code, "R10.49");
+    }
+
+    #[test]
+    fn previously_rejected_diagnosis_with_parent_gets_new_fingerprint() {
+        let v = crate::satusehat::Visit {
+            no_rawat: "UJI/1".into(),
+            tanggal: "2026-12-01".into(),
+            jam: "08:00:00".into(),
+            status_lanjut: "Ralan".into(),
+            kd_poli: "INT".into(),
+            nama_pasien: String::new(),
+            nik_pasien: String::new(),
+            nama_dokter: String::new(),
+            nik_dokter: String::new(),
+            nama_poli: String::new(),
+            id_lokasi: String::new(),
+            id_encounter: "enc".into(),
+            status_bayar: String::new(),
+        };
+        let with = fingerprint_content(&diagnosis("R10.49", "R10.4", "x"), &v, "org");
+        let without = fingerprint_content(&diagnosis("R10.49", "", ""), &v, "org");
+        assert_ne!(with, without);
+        assert!(without.ends_with("|org"));
+    }
+}

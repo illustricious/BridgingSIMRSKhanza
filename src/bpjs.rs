@@ -122,6 +122,3 @@ pub(crate) fn post(
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

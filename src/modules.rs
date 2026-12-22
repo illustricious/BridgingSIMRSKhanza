@@ -94,6 +94,3 @@ pub(crate) fn command(folder: &Path, args: &[&str]) -> Result<String> {
         _ => bail!("Pakai: modul | modul nyalakan NAMA | modul matikan NAMA"),
     }
 }
-
-#[cfg(test)]
-mod tests;

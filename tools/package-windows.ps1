@@ -13,5 +13,6 @@ try {
     Copy-Item README.md,WINDOWS.md,NOTICE.md $package
     New-Item -ItemType Directory -Force (Join-Path $package 'docs') | Out-Null
     Copy-Item docs/AUDIT.md (Join-Path $package 'docs/AUDIT.md')
+    Copy-Item docs/FITUR-2026-12-02.md,docs/HANDOVER-2026-12-02.md (Join-Path $package 'docs')
     Write-Host "Paket: $package"
 } finally { Pop-Location }

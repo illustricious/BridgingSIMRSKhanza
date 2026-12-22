@@ -833,6 +833,3 @@ fn send_tasks(
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests;

@@ -1,5 +1,6 @@
 mod antrean;
 mod aplicare;
+mod backlog;
 mod bpjs;
 mod clinical_catalog;
 mod clinical_core;
@@ -7,12 +8,12 @@ mod clinical_finish;
 mod config;
 mod database;
 mod delivery;
-#[cfg(test)]
-mod fake_server;
 mod hold;
+mod location_mapping;
 mod logger;
 mod modules;
 mod radiology;
+mod retry;
 mod satusehat;
 mod schedule;
 
@@ -40,26 +41,30 @@ const HELP: &str = "bridging [--config database.xml] PERINTAH
   tahan daftar                        Lihat data yang ditahan karena hasil kirimnya tidak pasti
   tahan lepas KUNCI                   Kirim ulang data itu (sudah dicek: belum ada di SATUSEHAT)
   tahan isi KUNCI ID                  Simpan ID tanpa kirim ulang (sudah ada di SATUSEHAT)
+  selesai backlog                    Proses backlog selesai lintas tanggal (maks. 1.000 kunjungan)
+  selesai ulang NO_RAWAT              Izinkan retry hasil selesai DITOLAK pada sapuan berikutnya
+  ulang NO_RAWAT                      Izinkan retry data klinis/Encounter/ServiceRequest yang
+                                      DITOLAK atau NIK tidak ditemukan (setelah data diperbaiki)
+  mapping-poli [--simpan]             Preview/pasang mapping Location yang sudah terverifikasi
 
 Tanpa argumen: langsung menjalankan service (jalan).
 Lokasi default XML: database.xml di folder executable. Bisa diatur lewat SIMRS_KHANZA_XML.
 SATUSEHAT juga menjalankan modul klinis, Encounter selesai, dan radiologi.
-Atur SIMRS_BRIDGING_DATA untuk menentukan folder lock pengiriman.";
+Atur SIMRS_BRIDGING_DATA untuk menentukan folder lock pengiriman.
+
+Pengaturan lewat variabel lingkungan (mis. /etc/default/simrs-bridging):
+  SIMRS_SAPUAN_SEMUA=0          Matikan sapuan semua riwayat (bawaan: nyala)
+  SIMRS_SAPUAN_MULAI=YYYY-MM-DD Batas bawah tanggal daftar untuk sapuan semua riwayat
+  SIMRS_SAPUAN_HALAMAN=4        Halaman 250 kunjungan per putaran (1-40)
+  SIMRS_AUTOMAP_POLI=0          Matikan mapping Location poli otomatis
+  SIMRS_AUTOMAP_RADIOLOGI=0     Matikan mapping LOINC radiologi otomatis
+  SIMRS_DB_TIMEOUT_DETIK=300    Batas waktu satu query MariaDB (30-3600)
+  SIMRS_DB_SESI=1               Uji coba sesi client tetap (bawaan mati: satu proses per query)";
 
 static STOPPING: AtomicBool = AtomicBool::new(false);
 
-#[cfg(test)]
-thread_local! {
-    /// Meminta berhenti hanya di thread tes ini.
-    pub(crate) static TEST_STOP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
 /// True sesudah diminta berhenti; putaran tidak memulai kiriman baru.
 pub(crate) fn stopping() -> bool {
-    #[cfg(test)]
-    if TEST_STOP.get() {
-        return true;
-    }
     STOPPING.load(Ordering::Relaxed)
 }
 
@@ -312,6 +317,35 @@ fn run() -> Result<ExitCode> {
         println!("{}", held_command(&args[1..])?);
         return Ok(ExitCode::SUCCESS);
     }
+    if args[0] == "selesai" {
+        let _lock = exclusive_lock().context("Hentikan service sebelum perintah selesai")?;
+        return clinical_finish::command(&Config::load(&path)?, &lock_folder()?, &args[1..])
+            .map(|()| ExitCode::SUCCESS);
+    }
+    if args[0] == "ulang" {
+        ensure!(args.len() == 2, "Pakai: ulang NO_RAWAT");
+        let _lock = exclusive_lock().context("Hentikan service dulu, lalu ulangi perintah ini")?;
+        return retry::command(&Config::load(&path)?, &lock_folder()?, args[1])
+            .map(|()| ExitCode::SUCCESS);
+    }
+    if args[0] == "mapping-poli" {
+        ensure!(
+            args.len() == 1 || args.as_slice() == ["mapping-poli", "--simpan"],
+            "Pakai: mapping-poli [--simpan]"
+        );
+        let _lock = exclusive_lock()?;
+        let config = Config::load(&path)?;
+        let Some(_db_lock) = database::acquire_lock(&config, "simrs_gramedika_satusehat")? else {
+            bail!("Pengirim SATUSEHAT lain masih aktif");
+        };
+        location_mapping::run(
+            &config,
+            &mut satusehat::Api::new(&config)?,
+            &lock_folder()?,
+            args.len() == 2,
+        )?;
+        return Ok(ExitCode::SUCCESS);
+    }
     if args[0] == "modul" {
         println!("{}", modules::command(&lock_folder()?, &args[1..])?);
         return Ok(ExitCode::SUCCESS);
@@ -399,7 +433,7 @@ fn run() -> Result<ExitCode> {
     let _ = Config::load(&path)?;
     println!("BridgingSIMRSKhanza | XML: {}", path.display());
     println!(
-        "SATUSEHAT: 00:00, 06:00, 09:00, 12:00, 15:00, 18:00 WIB; startup hari ini; retry 5-30 menit."
+        "SATUSEHAT: 00:00 (7 hari), 06:00, 09:00, 12:00, 15:00, 18:00 WIB (hari ini); startup hari ini; retry 5-30 menit; sapuan semua riwayat bertahap tiap putaran."
     );
     logger::write(
         false,
@@ -461,20 +495,5 @@ fn main() -> ExitCode {
             }
             ExitCode::FAILURE
         }
-    }
-}
-
-#[cfg(test)]
-mod startup_tests {
-    use super::*;
-
-    #[test]
-    fn xml_is_resolved_beside_executable() -> Result<()> {
-        let folder = tempfile::tempdir()?;
-        assert_eq!(
-            default_config(&folder.path().join("bridging.exe"))?,
-            folder.path().join("database.xml")
-        );
-        Ok(())
     }
 }

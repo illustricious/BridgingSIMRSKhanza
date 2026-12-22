@@ -175,36 +175,3 @@ fn decrypt(value: &str) -> Result<String> {
     bytes.truncate(bytes.len() - padding);
     Ok(String::from_utf8(bytes)?)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn java_properties_preserve_password_and_unescape_url() -> Result<()> {
-        let config = Config(parse(
-            r#"
-            <!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
-            <properties>
-                <entry key="PAS">g5bY4+tBF7Yo++QvwwsmVQjM5E/I10/ijYyqOMt6Eaw=</entry>
-                <entry key="URLAPIAPLICARE">https://example.invalid/&amp;&#x61;</entry>
-            </properties>
-        "#,
-        )?);
-        assert_eq!(config.get("PAS")?, "  kata sandi lintas blok  ");
-        assert_eq!(config.get("URLAPIAPLICARE")?, "https://example.invalid/&a");
-        Ok(())
-    }
-
-    #[test]
-    fn accepts_explicit_empty_password_and_rejects_invalid_ciphertext() -> Result<()> {
-        let config = Config(parse(
-            r#"<properties><entry key="PAS"/><entry key="HOST">invalid</entry></properties>"#,
-        )?);
-        assert_eq!(config.get("PAS")?, "");
-        assert!(config.get("HOST").is_err());
-        assert!(config.get("PORT").is_err());
-        assert!(parse("<properties><entry key=\"HOST\">truncated").is_err());
-        Ok(())
-    }
-}

@@ -60,6 +60,7 @@ pub(super) struct Api {
     calm: u32,
     /// Cara menunggu; diganti saat pengujian.
     sleep: fn(Duration),
+    pub(super) auth_failed: bool,
 }
 
 /// Jeda (detik) berurutan untuk satu permintaan yang dijawab HTTP 429; habis berarti menyerah.
@@ -103,25 +104,6 @@ impl std::fmt::Display for ApiError {
 }
 
 impl std::error::Error for ApiError {}
-
-#[cfg(test)]
-impl Api {
-    /// Tanpa autentikasi, hanya untuk server FHIR tiruan di tes.
-    pub(super) fn for_test(fhir: &str) -> Self {
-        Self {
-            fhir: fhir.into(),
-            auth: String::new(),
-            client: String::new(),
-            secret: String::new(),
-            agent: ureq::agent(),
-            token: Some(("uji".into(), i64::MAX)),
-            ids: HashMap::new(),
-            gap: Duration::ZERO,
-            calm: 0,
-            sleep: |_| {},
-        }
-    }
-}
 
 impl Api {
     pub(super) fn new(config: &Config) -> Result<Self> {
@@ -184,6 +166,7 @@ impl Api {
             gap: Duration::ZERO,
             calm: 0,
             sleep: thread::sleep,
+            auth_failed: false,
         })
     }
     /// Dipanggil sebelum POST supaya gangguan autentikasi tidak dianggap kiriman tidak pasti.
@@ -211,7 +194,10 @@ impl Api {
             Err(ureq::Error::Status(status @ (429 | 500..=599), _)) => {
                 return Err(ApiError::Http(status, "Token SATUSEHAT belum didapat".into()).into());
             }
-            Err(ureq::Error::Status(status, _)) => return Err(ApiError::Auth(status).into()),
+            Err(ureq::Error::Status(status, _)) => {
+                self.auth_failed = true;
+                return Err(ApiError::Auth(status).into());
+            }
             // Apa pun gangguannya, permintaan FHIR belum dikirim.
             Err(ureq::Error::Transport(e)) => {
                 return Err(ApiError::NotSent(e.kind().to_string()).into());
@@ -279,6 +265,10 @@ impl Api {
         path: &str,
         body: Option<&Value>,
     ) -> Result<(u16, Value)> {
+        ensure!(
+            !self.auth_failed,
+            "Autentikasi SATUSEHAT gagal; putaran dihentikan"
+        );
         let mut renewed = false;
         let mut limited = 0;
         loop {
@@ -320,6 +310,9 @@ impl Api {
             if self.back_off(status, response.header("Retry-After"), &mut limited) {
                 continue;
             }
+            if matches!(status, 401 | 403) {
+                self.auth_failed = true;
+            }
             let value = response.into_json::<Value>().unwrap_or(Value::Null);
             return Ok((status, value));
         }
@@ -354,8 +347,10 @@ impl Api {
             "Pencarian {resource} menemukan beberapa ID; pemeriksaan dihentikan"
         );
         let found = ids.into_iter().next();
-        // Hasil kosong dapat berubah setelah POST dalam putaran yang sama.
-        if found.is_some() {
+        // Hasil kosong ServiceRequest/ImagingStudy dapat berubah setelah POST dalam putaran yang
+        // sama. NIK Patient/Practitioner tidak dibuat oleh program ini, jadi "tidak ditemukan"
+        // aman diingat selama satu putaran: tidak mengulang GET untuk tiap data pasien yang sama.
+        if found.is_some() || matches!(resource, "Patient" | "Practitioner") {
             self.ids.insert(cache_key, found.clone());
         }
         Ok(found)
@@ -424,6 +419,9 @@ impl Api {
             if self.back_off(status, retry_after.as_deref(), &mut limited) {
                 continue;
             }
+            if matches!(status, 401 | 403) {
+                self.auth_failed = true;
+            }
             if (500..600).contains(&status) && retries < 4 {
                 (self.sleep)(Duration::from_secs(2_u64.pow(retries).min(30)));
                 retries += 1;
@@ -491,6 +489,14 @@ impl Api {
 fn rows(config: &Config, from: NaiveDate, to: NaiveDate) -> Result<Vec<Visit>> {
     let from = database::text(&from.to_string());
     let to = database::text(&to.to_string());
+    rows_where(
+        config,
+        &format!("rp.tgl_registrasi BETWEEN {from} AND {to}"),
+        "",
+    )
+}
+
+pub(super) fn rows_where(config: &Config, filter: &str, tail: &str) -> Result<Vec<Visit>> {
     let sql = format!(
         r#"SELECT HEX(rp.no_rawat),DATE_FORMAT(rp.tgl_registrasi,'%Y-%m-%d'),TIME_FORMAT(rp.jam_reg,'%H:%i:%s'),
         HEX(IFNULL(rp.status_lanjut,'')),HEX(IFNULL(rp.kd_poli,'')),HEX(IFNULL(p.nm_pasien,'')),HEX(IFNULL(p.no_ktp,'')),
@@ -498,36 +504,82 @@ fn rows(config: &Config, from: NaiveDate, to: NaiveDate) -> Result<Vec<Visit>> {
         HEX(IFNULL(e.id_encounter,'')),HEX(IFNULL(rp.status_bayar,''))
       FROM reg_periksa rp LEFT JOIN pasien p ON p.no_rkm_medis=rp.no_rkm_medis LEFT JOIN pegawai pg ON pg.nik=rp.kd_dokter
       LEFT JOIN poliklinik pl ON pl.kd_poli=rp.kd_poli LEFT JOIN satu_sehat_mapping_lokasi_ralan m ON m.kd_poli=rp.kd_poli
-      LEFT JOIN satu_sehat_encounter e ON e.no_rawat=rp.no_rawat WHERE rp.stts<>'Batal' AND rp.tgl_registrasi BETWEEN {from} AND {to} ORDER BY rp.no_rawat"#
+      LEFT JOIN satu_sehat_encounter e ON e.no_rawat=rp.no_rawat WHERE rp.stts<>'Batal' AND ({filter}) ORDER BY rp.no_rawat {tail}"#
     );
-    database::query(config, &sql)?
+    let mut visits = Vec::new();
+    for line in database::query(config, &sql)?
         .lines()
         .filter(|l| !l.is_empty())
-        .map(|line| {
-            let c = line.split('\t').collect::<Vec<_>>();
-            ensure!(c.len() == 13, "Keluaran kueri SATUSEHAT tidak sesuai");
-            let d = NaiveDate::parse_from_str(c[1], "%Y-%m-%d")
-                .context("Tanggal kunjungan tidak valid")?;
-            let time = chrono::NaiveTime::parse_from_str(c[2], "%H:%M:%S")
-                .context("Jam registrasi tidak valid")?;
-            let clean = |i: usize| database::from_hex(c[i]);
-            Ok(Visit {
-                no_rawat: clean(0)?,
-                tanggal: d.to_string(),
-                jam: time.format("%H:%M:%S").to_string(),
-                status_lanjut: clean(3)?,
-                kd_poli: clean(4)?,
-                nama_pasien: clean(5)?,
-                nik_pasien: clean(6)?.trim().into(),
-                nama_dokter: clean(7)?,
-                nik_dokter: clean(8)?.trim().into(),
-                nama_poli: clean(9)?,
-                id_lokasi: clean(10)?.trim().into(),
-                id_encounter: clean(11)?.trim().into(),
-                status_bayar: clean(12)?,
-            })
-        })
-        .collect()
+    {
+        let c = line.split('\t').collect::<Vec<_>>();
+        ensure!(c.len() == 13, "Keluaran kueri SATUSEHAT tidak sesuai");
+        let clean = |i: usize| database::from_hex(c[i]);
+        // Satu kunjungan bertanggal/jam rusak dilewati, tidak menghentikan seluruh putaran
+        // (sapuan semua riwayat bisa bertemu data lama yang tidak lengkap).
+        let (Ok(d), Ok(time)) = (
+            NaiveDate::parse_from_str(c[1], "%Y-%m-%d"),
+            chrono::NaiveTime::parse_from_str(c[2], "%H:%M:%S"),
+        ) else {
+            eprintln!(
+                "{} dilewati: tanggal/jam registrasi tidak valid",
+                clean(0).unwrap_or_default()
+            );
+            continue;
+        };
+        visits.push(Visit {
+            no_rawat: clean(0)?,
+            tanggal: d.to_string(),
+            jam: time.format("%H:%M:%S").to_string(),
+            status_lanjut: clean(3)?,
+            kd_poli: clean(4)?,
+            nama_pasien: clean(5)?,
+            nik_pasien: clean(6)?.trim().into(),
+            nama_dokter: clean(7)?,
+            nik_dokter: clean(8)?.trim().into(),
+            nama_poli: clean(9)?,
+            id_lokasi: clean(10)?.trim().into(),
+            id_encounter: clean(11)?.trim().into(),
+            status_bayar: clean(12)?,
+        });
+    }
+    Ok(visits)
+}
+
+/// Daftar no_rawat sebagai SQL literal.
+pub(super) fn sql_list(values: &[String]) -> String {
+    values
+        .iter()
+        .map(|v| database::text(v))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Kunjungan untuk no_rawat tertentu (yang batal tidak disertakan).
+pub(super) fn rows_for(config: &Config, no_rawat: &[String]) -> Result<Vec<Visit>> {
+    if no_rawat.is_empty() {
+        return Ok(Vec::new());
+    }
+    rows_where(
+        config,
+        &format!("rp.no_rawat IN ({})", sql_list(no_rawat)),
+        "",
+    )
+}
+
+/// Encounter untuk kunjungan tertentu, mis. order radiologi yang tanggal daftarnya di luar rentang.
+pub(super) fn send_encounters_for(
+    config: &Config,
+    api: &mut Api,
+    no_rawat: &[String],
+    org: &str,
+    folder: &Path,
+) -> Result<()> {
+    let visits = rows_for(config, no_rawat)?;
+    if visits.iter().all(|v| !v.id_encounter.is_empty()) {
+        return Ok(());
+    }
+    let path = folder.join("riwayat-encounter.jsonl");
+    send_encounters(config, api, visits, org, &path, &journal(&path)?)
 }
 fn valid_nik(nik: &str) -> bool {
     nik.len() == 16
@@ -672,6 +724,10 @@ fn send_encounters(
     let mut ready = 0;
     let mut saved = 0;
     let mut skipped = 0;
+    // Diringkas per putaran: dulu satu baris per kunjungan tiap putaran (±65 ribu baris/minggu)
+    // menenggelamkan galat yang sebenarnya.
+    let mut bad_nik: Vec<String> = Vec::new();
+    let mut no_location: Vec<String> = Vec::new();
     for v in visits {
         if crate::stopping() {
             break;
@@ -681,10 +737,7 @@ fn send_encounters(
         }
         if !valid_nik(&v.nik_pasien) || !valid_nik(&v.nik_dokter) {
             skipped += 1;
-            eprintln!(
-                "{} dilewati: NIK pasien atau dokter tidak valid",
-                v.no_rawat
-            );
+            bad_nik.push(v.no_rawat.clone());
             continue;
         }
         if v.status_bayar != "Sudah Bayar" {
@@ -693,10 +746,7 @@ fn send_encounters(
         }
         if v.id_lokasi.is_empty() {
             skipped += 1;
-            eprintln!(
-                "{} dilewati: poli belum di-mapping ke Location SATUSEHAT",
-                v.no_rawat
-            );
+            no_location.push(v.no_rawat.clone());
             continue;
         }
         let fp = fingerprint(&v, org);
@@ -770,15 +820,187 @@ fn send_encounters(
         append(journal_path, &outcome)?;
         streak.record(status, post.http)?;
     }
+    for (list, why) in [
+        (&bad_nik, "NIK pasien atau dokter tidak valid"),
+        (&no_location, "poli belum di-mapping ke Location SATUSEHAT"),
+    ] {
+        if !list.is_empty() {
+            let more = if list.len() > 5 { ", ..." } else { "" };
+            eprintln!(
+                "{} kunjungan dilewati: {why} ({}{more})",
+                list.len(),
+                list[..list.len().min(5)].join(", ")
+            );
+        }
+    }
     println!("SATUSEHAT Encounter: {saved}/{ready} terkirim; {skipped} dilewati.");
     Ok(())
 }
 
+/// Kode dan path FHIR tanpa diagnostics/details.text yang dapat memuat data pasien.
+pub(super) fn issue_summary(body: &Value) -> String {
+    let mut result = Vec::new();
+    if let Some(issues) = body.get("issue").and_then(Value::as_array) {
+        for issue in issues.iter().take(5) {
+            let safe = |s: &str| {
+                s.chars()
+                    .filter(|c| c.is_ascii_alphanumeric() || ".[]_-".contains(*c))
+                    .take(160)
+                    .collect::<String>()
+            };
+            let code = issue
+                .get("code")
+                .and_then(Value::as_str)
+                .map(safe)
+                .unwrap_or_default();
+            let fields = issue
+                .get("expression")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(safe)
+                .collect::<Vec<_>>()
+                .join(",");
+            result.push(format!("{code} {fields}").trim().to_owned());
+        }
+    }
+    if result.is_empty() {
+        "respons tanpa rincian OperationOutcome".into()
+    } else {
+        result.join("; ")
+    }
+}
+
+fn attempt_stage(
+    api: &mut Api,
+    errors: &mut Vec<String>,
+    name: &str,
+    run: impl FnOnce(&mut Api) -> Result<()>,
+) {
+    if crate::stopping() || api.auth_failed {
+        return;
+    }
+    crate::logger::write(false, "satusehat", format_args!("Mulai tahap {name}."));
+    if let Err(error) = run(api) {
+        eprintln!("Tahap {name} gagal: {error:#}");
+        errors.push(name.into());
+    }
+}
+
+/// Batas bawah tanggal registrasi sapuan semua riwayat (opsional, YYYY-MM-DD).
+fn backlog_start() -> Result<Option<NaiveDate>> {
+    match std::env::var("SIMRS_SAPUAN_MULAI") {
+        Ok(value) if !value.trim().is_empty() => Ok(Some(
+            NaiveDate::parse_from_str(value.trim(), "%Y-%m-%d")
+                .context("SIMRS_SAPUAN_MULAI harus berformat YYYY-MM-DD")?,
+        )),
+        _ => Ok(None),
+    }
+}
+
+/// Satu halaman sapuan: tahap sama dengan putaran harian, tetapi untuk kunjungan lintas tanggal.
+/// Tahap yang gagal dicatat; halaman dianggap gagal supaya dicoba lagi. Login gagal atau
+/// permintaan berhenti menghentikan sapuan tanpa menghitung kegagalan halaman.
+fn run_page(
+    config: &Config,
+    api: &mut Api,
+    visits: &[Visit],
+    org: &str,
+    folder: &Path,
+) -> Result<crate::backlog::Page> {
+    let ids = visits
+        .iter()
+        .map(|v| v.no_rawat.clone())
+        .collect::<Vec<_>>();
+    if ids.is_empty() {
+        return Ok(crate::backlog::Page::Done);
+    }
+    let mut errors = Vec::new();
+    attempt_stage(api, &mut errors, "sapuan Encounter", |api| {
+        let path = folder.join("riwayat-encounter.jsonl");
+        send_encounters(config, api, visits.to_vec(), org, &path, &journal(&path)?)
+    });
+    attempt_stage(api, &mut errors, "sapuan klinis inti", |api| {
+        crate::clinical_core::run(config, api, &rows_for(config, &ids)?, org, folder)
+    });
+    attempt_stage(api, &mut errors, "sapuan katalog 1", |api| {
+        crate::clinical_catalog::run_stage(config, api, &rows_for(config, &ids)?, org, folder, 1)
+    });
+    attempt_stage(api, &mut errors, "sapuan radiologi", |api| {
+        crate::radiology::run_for_visits(config, &ids, folder, api)
+    });
+    for stage in 2..=4 {
+        attempt_stage(
+            api,
+            &mut errors,
+            &format!("sapuan katalog {stage}"),
+            |api| {
+                crate::clinical_catalog::run_stage(
+                    config,
+                    api,
+                    &rows_for(config, &ids)?,
+                    org,
+                    folder,
+                    stage,
+                )
+            },
+        );
+    }
+    ensure!(
+        !api.auth_failed,
+        "Autentikasi SATUSEHAT gagal; sapuan dihentikan"
+    );
+    ensure!(!crate::stopping(), "Sapuan dihentikan");
+    Ok(if errors.is_empty() {
+        crate::backlog::Page::Done
+    } else {
+        crate::backlog::Page::Failed
+    })
+}
+
+/// Sapuan semua riwayat kunjungan, berurut no_rawat, beberapa halaman per putaran.
+/// Data yang sudah punya ID di Khanza tidak dikirim lagi; yang pernah ditolak tetap dilewati.
+fn run_backlog(config: &Config, api: &mut Api, org: &str, folder: &Path) -> Result<()> {
+    let start = backlog_start()?;
+    let today = crate::schedule::now().date();
+    let pages = crate::backlog::pages_from_env("SIMRS_SAPUAN_HALAMAN", 4);
+    crate::backlog::sweep(
+        folder,
+        "sapuan-cursor.txt",
+        pages,
+        |cursor| {
+            let lower = start
+                .map(|d| format!(" AND rp.tgl_registrasi>={}", database::text(&d.to_string())))
+                .unwrap_or_default();
+            let filter = format!(
+                "rp.no_rawat>{} AND rp.tgl_registrasi<={}{lower}",
+                database::text(cursor),
+                database::text(&today.to_string())
+            );
+            // Halaman diambil dari no_rawat mentah supaya baris rusak tidak menggeser cursor.
+            let raw = database::query(
+                config,
+                &format!(
+                    "SELECT HEX(rp.no_rawat) FROM reg_periksa rp WHERE rp.stts<>'Batal' AND {filter} ORDER BY rp.no_rawat LIMIT {}",
+                    crate::backlog::PAGE
+                ),
+            )?;
+            raw.lines()
+                .filter(|l| !l.is_empty())
+                .map(database::from_hex)
+                .collect::<Result<Vec<_>>>()
+        },
+        |no| no.as_str(),
+        |ids| {
+            let visits = rows_for(config, ids)?;
+            run_page(config, api, &visits, org, folder)
+        },
+    )
+}
+
 pub fn run(config: &Config, from: NaiveDate, to: NaiveDate, folder: &Path) -> Result<()> {
-    let [_, _, _, _, org_key] = SATU else {
-        unreachable!()
-    };
-    let org = config.get(org_key)?;
+    let org = config.get(SATU[4])?;
     ensure!(
         !org.is_empty() && org.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'),
         "IDSATUSEHAT tidak valid"
@@ -788,29 +1010,117 @@ pub fn run(config: &Config, from: NaiveDate, to: NaiveDate, folder: &Path) -> Re
         return Ok(());
     };
     let mut api = Api::new(config)?;
-    let visits = rows(config, from, to)?;
-    let journal_path = folder.join("riwayat-encounter.jsonl");
-    let previous = journal(&journal_path)?;
-    send_encounters(config, &mut api, visits, &org, &journal_path, &previous)?;
-    if crate::stopping() {
-        return Ok(());
+    let mut errors = Vec::new();
+    // Mapping poli cukup sekali sehari (berhasil): tiap poli kosong butuh beberapa GET.
+    if crate::backlog::enabled("SIMRS_AUTOMAP_POLI") && crate::location_mapping::due_today(folder) {
+        attempt_stage(&mut api, &mut errors, "mapping poli", |api| {
+            crate::location_mapping::run(config, api, folder, true)?;
+            crate::location_mapping::mark_today(folder)
+        });
     }
-    // Tiap tahap berhenti sendiri bila diminta; kuerinya pun tidak dijalankan lagi.
-    let refreshed = rows(config, from, to)?;
-    crate::clinical_core::run(config, &mut api, &refreshed, &org, folder)?;
-    for stage in 1..=4 {
-        if !crate::stopping() {
-            crate::clinical_catalog::run_stage(config, &mut api, &refreshed, &org, folder, stage)?;
-        }
+    attempt_stage(&mut api, &mut errors, "Encounter", |api| {
+        let path = folder.join("riwayat-encounter.jsonl");
+        send_encounters(
+            config,
+            api,
+            rows(config, from, to)?,
+            &org,
+            &path,
+            &journal(&path)?,
+        )
+    });
+    attempt_stage(&mut api, &mut errors, "klinis inti", |api| {
+        crate::clinical_core::run(config, api, &rows(config, from, to)?, &org, folder)
+    });
+    attempt_stage(&mut api, &mut errors, "katalog 1", |api| {
+        crate::clinical_catalog::run_stage(config, api, &rows(config, from, to)?, &org, folder, 1)
+    });
+    // ServiceRequest lebih dulu dari spesimen/bacaan/laporan yang merujuknya.
+    attempt_stage(&mut api, &mut errors, "radiologi", |api| {
+        crate::radiology::run(config, from, to, folder, api)
+    });
+    for stage in 2..=4 {
+        attempt_stage(&mut api, &mut errors, &format!("katalog {stage}"), |api| {
+            crate::clinical_catalog::run_stage(
+                config,
+                api,
+                &rows(config, from, to)?,
+                &org,
+                folder,
+                stage,
+            )
+        });
     }
-    if !crate::stopping() {
-        crate::clinical_finish::run(config, &mut api, &refreshed, folder)?;
+    // Selalu mendapat giliran meski resource lain gagal; auth/stop tetap menghentikan seluruh tahap.
+    attempt_stage(&mut api, &mut errors, "backlog selesai", |api| {
+        crate::clinical_finish::run_backlog(config, api, folder)
+    });
+    // Paling akhir: data lama yang belum terkirim, lintas tanggal, dibatasi per putaran.
+    if crate::backlog::enabled("SIMRS_SAPUAN_SEMUA") {
+        attempt_stage(&mut api, &mut errors, "sapuan semua riwayat", |api| {
+            run_backlog(config, api, &org, folder)
+        });
     }
-    if !crate::stopping() {
-        crate::radiology::run(config, from, to, folder)?;
-    }
+    ensure!(
+        !api.auth_failed,
+        "Autentikasi SATUSEHAT gagal; tahap lanjutan tidak dijalankan"
+    );
+    ensure!(errors.is_empty(), "Tahap gagal: {}", errors.join(", "));
     Ok(())
 }
 
 #[cfg(test)]
-mod tests;
+mod pipeline_regression_tests {
+    use super::*;
+    fn api() -> Api {
+        Api {
+            fhir: "https://example.invalid/fhir".into(),
+            auth: String::new(),
+            client: String::new(),
+            secret: String::new(),
+            agent: ureq::agent(),
+            token: None,
+            ids: HashMap::new(),
+            gap: Duration::ZERO,
+            calm: 0,
+            sleep: |_| {},
+            auth_failed: false,
+        }
+    }
+    #[test]
+    fn resource_failure_does_not_starve_independent_finish() {
+        let mut api = api();
+        let mut errors = Vec::new();
+        let mut finish_ran = false;
+        attempt_stage(&mut api, &mut errors, "klinis", |_| {
+            anyhow::bail!("Data klinis ditolak")
+        });
+        attempt_stage(&mut api, &mut errors, "selesai", |_| {
+            finish_ran = true;
+            Ok(())
+        });
+        assert!(finish_ran);
+        assert_eq!(errors, ["klinis"]);
+    }
+    #[test]
+    fn authentication_failure_stops_all_later_stages() {
+        let mut api = api();
+        let mut errors = Vec::new();
+        attempt_stage(&mut api, &mut errors, "login", |a| {
+            a.auth_failed = true;
+            anyhow::bail!("HTTP 401")
+        });
+        attempt_stage(&mut api, &mut errors, "selesai", |_| {
+            panic!("Tidak boleh mengirim sesudah auth gagal")
+        });
+        assert_eq!(errors, ["login"]);
+    }
+    #[test]
+    fn diagnostic_summary_omits_free_text() {
+        let v = json!({"issue":[{"code":"structure","expression":["Encounter.diagnosis[0]"],"diagnostics":"NIK PRIVAT","details":{"text":"NAMA PRIVAT"}}]});
+        let summary = issue_summary(&v);
+        assert!(summary.contains("structure"));
+        assert!(summary.contains("Encounter.diagnosis[0]"));
+        assert!(!summary.contains("PRIVAT"));
+    }
+}

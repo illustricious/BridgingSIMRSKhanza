@@ -143,13 +143,26 @@ fn hx(expr: &str) -> String {
     format!("HEX(COALESCE(CAST(({expr}) AS CHAR),''))")
 }
 
-fn read_orders(config: &Config, from: NaiveDate, to: NaiveDate) -> Result<Vec<Order>> {
-    let from = database::text(
-        &(from - chrono::Duration::days(3))
-            .format("%Y-%m-%d")
-            .to_string(),
-    );
-    let to = database::text(&to.format("%Y-%m-%d").to_string());
+/// Order yang dibaca: rentang tanggal permintaan, atau semua order kunjungan tertentu (sapuan).
+enum Scope<'a> {
+    Window(NaiveDate, NaiveDate),
+    Visits(&'a [String]),
+}
+
+fn read_orders(config: &Config, scope: &Scope) -> Result<Vec<Order>> {
+    let filter = match scope {
+        Scope::Window(from, to) => format!(
+            "pr.tgl_permintaan BETWEEN {} AND {}",
+            database::text(
+                &(*from - chrono::Duration::days(3))
+                    .format("%Y-%m-%d")
+                    .to_string()
+            ),
+            database::text(&to.format("%Y-%m-%d").to_string())
+        ),
+        Scope::Visits([]) => return Ok(Vec::new()),
+        Scope::Visits(ids) => format!("pr.no_rawat IN ({})", crate::satusehat::sql_list(ids)),
+    };
     let cols = [
         "pr.noorder",
         "ppr.kd_jenis_prw",
@@ -180,7 +193,7 @@ fn read_orders(config: &Config, from: NaiveDate, to: NaiveDate) -> Result<Vec<Or
          LEFT JOIN satu_sehat_mapping_radiologi mr ON mr.kd_jenis_prw=ppr.kd_jenis_prw \
          LEFT JOIN jns_perawatan_radiologi j ON j.kd_jenis_prw=ppr.kd_jenis_prw \
          LEFT JOIN satu_sehat_servicerequest_radiologi ss ON ss.noorder=ppr.noorder AND ss.kd_jenis_prw=ppr.kd_jenis_prw \
-         WHERE pr.tgl_permintaan BETWEEN {from} AND {to} \
+         WHERE {filter} \
          ORDER BY rp.no_rkm_medis,pr.noorder,ppr.kd_jenis_prw"
     );
     decode_rows(&database::query(config, &sql)?, cols.len())?
@@ -254,7 +267,32 @@ fn mapping_dictionary(folder: &Path) -> Result<String> {
     }
 }
 
-fn apply_mapping(config: &Config, orders: &[Order], words: &str) -> Result<usize> {
+/// Isi baris mapping radiologi untuk kode tindakan ini: None bila belum ada barisnya.
+fn mapping_rows(config: &Config, kinds: &[&str]) -> Result<HashMap<String, [String; 3]>> {
+    if kinds.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let list = kinds
+        .iter()
+        .map(|k| database::text(k))
+        .collect::<Vec<_>>()
+        .join(",");
+    let sql = format!(
+        "SELECT {},{},{},{} FROM satu_sehat_mapping_radiologi WHERE kd_jenis_prw IN ({list})",
+        hx("kd_jenis_prw"),
+        hx("IFNULL(code,'')"),
+        hx("IFNULL(`system`,'')"),
+        hx("IFNULL(display,'')")
+    );
+    Ok(decode_rows(&database::query(config, &sql)?, 4)?
+        .into_iter()
+        .map(|r| (r[0].clone(), [r[1].clone(), r[2].clone(), r[3].clone()]))
+        .collect())
+}
+
+/// Mengisi mapping LOINC dari kamus untuk tindakan yang belum berkode, mencatat nilai
+/// sebelum/sesudah ke riwayat-mapping-radiologi.jsonl. Mengembalikan jumlah baris yang benar-benar berubah.
+fn apply_mapping(config: &Config, orders: &[Order], words: &str, folder: &Path) -> Result<usize> {
     let mut dictionary = HashMap::new();
     let mut conflicts = HashSet::new();
     for line in words.lines().filter(|l| !l.starts_with('#')) {
@@ -285,10 +323,14 @@ fn apply_mapping(config: &Config, orders: &[Order], words: &str) -> Result<usize
         .map(|o| (o.kd_jenis.as_str(), normalize_name(&o.pemeriksaan)))
         .collect::<HashSet<_>>();
     let mut rows = Vec::new();
+    let mut kinds = Vec::new();
+    let mut unknown = HashSet::new();
     for (kind, name) in missing {
         let Some((code, display)) = dictionary.get(&name) else {
+            unknown.insert(format!("{name} ({kind})"));
             continue;
         };
+        kinds.push(kind);
         rows.push(format!(
             "({}, {}, 'http://loinc.org', {}, '', '', '')",
             database::text(kind),
@@ -296,15 +338,42 @@ fn apply_mapping(config: &Config, orders: &[Order], words: &str) -> Result<usize
             database::text(display)
         ));
     }
+    let mut unknown = unknown.into_iter().collect::<Vec<_>>();
+    unknown.sort();
+    for name in unknown {
+        eprintln!("Belum ada di kamus mapping radiologi: {name}");
+    }
     if rows.is_empty() {
         return Ok(0);
     }
+    let before = mapping_rows(config, &kinds)?;
     let sql = format!(
-        "INSERT IGNORE INTO satu_sehat_mapping_radiologi(kd_jenis_prw,code,`system`,display,sampel_code,sampel_system,sampel_display) VALUES {}",
+        "INSERT INTO satu_sehat_mapping_radiologi(kd_jenis_prw,code,`system`,display,sampel_code,sampel_system,sampel_display) VALUES {} ON DUPLICATE KEY UPDATE display=IF(COALESCE(code,'')='' AND COALESCE(`system`,'') IN ('','http://loinc.org'),VALUES(display),display), `system`=IF(COALESCE(code,'')='' AND COALESCE(`system`,'') IN ('','http://loinc.org'),VALUES(`system`),`system`), code=IF(COALESCE(code,'')='' AND COALESCE(`system`,'')='http://loinc.org',VALUES(code),code)",
         rows.join(",")
     );
     database::execute(config, &sql)?;
-    Ok(rows.len())
+    let after = mapping_rows(config, &kinds)?;
+    let mut changed = 0;
+    for kind in kinds {
+        let old = before.get(kind);
+        let new = after.get(kind);
+        if old == new {
+            continue;
+        }
+        changed += 1;
+        let fields = |row: Option<&[String; 3]>| {
+            row.map(
+                |[code, system, display]| json!({"Code":code,"System":system,"Display":display}),
+            )
+            .unwrap_or(Value::Null)
+        };
+        // Bukti perubahan untuk pemulihan: nilai lama (null = baris baru) dan nilai baru.
+        append(
+            &folder.join("riwayat-mapping-radiologi.jsonl"),
+            &json!({"Time":Utc::now().to_rfc3339(),"KdJenisPrw":kind,"Aksi":if old.is_none() {"INSERT"} else {"UPDATE"},"Sebelum":fields(old),"Sesudah":fields(new)}),
+        )?;
+    }
+    Ok(changed)
 }
 
 fn save_service_request(config: &Config, order: &Order, id: &str) -> Result<()> {
@@ -670,7 +739,7 @@ impl Orthanc {
             Self::safe_id(study_id) && !acsn.is_empty() && acsn.len() <= 16,
             "ACSN atau ID study tidak valid"
         );
-        let payload = json!({"Replace":{"AccessionNumber":acsn},"KeepSource":false});
+        let payload = json!({"Replace":{"AccessionNumber":acsn},"KeepSource":true});
         let (status, body) = self.json(
             "POST",
             &format!("/studies/{study_id}/modify"),
@@ -851,6 +920,20 @@ fn ref_id(resource: &Value, property: &str) -> String {
         .to_owned()
 }
 
+fn service_identity_matches(service: &Value, patient: &str, encounter: &str) -> bool {
+    !patient.is_empty()
+        && !encounter.is_empty()
+        && service["resourceType"] == "ServiceRequest"
+        && service
+            .pointer("/subject/reference")
+            .and_then(Value::as_str)
+            == Some(format!("Patient/{patient}").as_str())
+        && service
+            .pointer("/encounter/reference")
+            .and_then(Value::as_str)
+            == Some(format!("Encounter/{encounter}").as_str())
+}
+
 fn service_payload(
     order: &Order,
     patient: &str,
@@ -895,55 +978,89 @@ fn dicom_url(config: &Config, api: &Api) -> Result<String> {
     Ok(target.to_string().trim_end_matches('/').to_owned())
 }
 
-fn classify_upload(status: u16, body: &str) -> String {
-    if body
-        .to_ascii_lowercase()
-        .contains("instance already exists")
-    {
-        return "SUDAH_ADA".into();
-    }
+/// Evaluasi respons per SOP Instance, bukan HTTP status saja.
+fn classify_upload(status: u16, body: &str, expected: &str) -> String {
     if matches!(status, 401 | 403) {
         return "AUTENTIKASI_GAGAL".into();
     }
-    let mut failures = Vec::new();
-    if let Ok(value) = serde_json::from_str::<Value>(body)
-        && let Some(rows) = value.pointer("/00081198/Value").and_then(Value::as_array)
-    {
-        for row in rows {
-            failures.push(
-                row.pointer("/00081197/Value/0")
-                    .and_then(Value::as_i64)
-                    .unwrap_or(-1),
-            );
-        }
+    let json = serde_json::from_str::<Value>(body).unwrap_or(Value::Null);
+    let root = if let Some(a) = json.as_array() {
+        a.first().filter(|_| a.len() == 1).unwrap_or(&Value::Null)
+    } else {
+        &json
+    };
+    let sequence = |tag: &str| {
+        root.pointer(&format!("/{tag}/Value"))
+            .and_then(Value::as_array)
+    };
+    let matches_uid =
+        |r: &&Value| r.pointer("/00081155/Value/0").and_then(Value::as_str) == Some(expected);
+    let failures = sequence("00081198")
+        .into_iter()
+        .flatten()
+        .filter(matches_uid)
+        .collect::<Vec<_>>();
+    let duplicate = !failures.is_empty()
+        && failures
+            .iter()
+            .all(|r| r.pointer("/00081197/Value/0").and_then(Value::as_i64) == Some(0x0111));
+    if duplicate && ((200..300).contains(&status) || status == 409) {
+        return "SUDAH_ADA".into();
     }
-    let duplicate = !failures.is_empty() && failures.iter().all(|n| *n == 0x0111);
     if !(200..300).contains(&status) {
-        return if status == 409 && duplicate {
-            "SUDAH_ADA"
-        } else if matches!(status, 400 | 404 | 409 | 412 | 422) {
+        return if matches!(status, 400 | 404 | 409 | 412 | 413 | 415 | 422) {
             "DITOLAK"
         } else {
             "LAYANAN_GAGAL"
         }
         .into();
     }
-    if failures.is_empty() {
-        "DIUNGGAH".into()
-    } else if duplicate {
-        "SUDAH_ADA".into()
-    } else {
-        "DITOLAK".into()
+    if !failures.is_empty() {
+        return "DITOLAK".into();
     }
+    if sequence("00081199")
+        .into_iter()
+        .flatten()
+        .any(|r| matches_uid(&r))
+    {
+        return "DIUNGGAH".into();
+    }
+    "RESPONS_TIDAK_PASTI".into()
 }
 
+fn upload_summary(body: &str) -> String {
+    let root = serde_json::from_str::<Value>(body).unwrap_or(Value::Null);
+    let root = if let Some(a) = root.as_array() {
+        a.first().unwrap_or(&Value::Null)
+    } else {
+        &root
+    };
+    let codes = root
+        .pointer("/00081198/Value")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|r| r.pointer("/00081197/Value/0").and_then(Value::as_u64))
+        .map(|c| format!("0x{c:04X}"))
+        .take(10)
+        .collect::<Vec<_>>();
+    if codes.is_empty() {
+        "tanpa FailureReason DICOM yang dapat dibaca".into()
+    } else {
+        format!("FailureReason={}", codes.join(","))
+    }
+}
 const IMAGE_HISTORY: &str = "riwayat-radiologi.jsonl";
 
 /// Status yang membuat study tidak dikirim lagi sampai dilepas operator.
 fn image_held(status: &str) -> bool {
     matches!(
         status,
-        "MULAI" | "HASIL_TIDAK_PASTI" | "ACSN_DIUBAH" | "TIDAK_PASTI_UBAH_ACSN"
+        "MULAI"
+            | "HASIL_TIDAK_PASTI"
+            | "ACSN_DIUBAH"
+            | "TIDAK_PASTI_UBAH_ACSN"
+            | "IMAGINGSTUDY_ADA"
     )
 }
 
@@ -1224,6 +1341,13 @@ fn send_direct(
         let Some(service) = read_service_request(api, org, &acsn)? else {
             return Ok(None);
         };
+        let expected_patient = api
+            .lookup("Patient", &format!("{NIK_SYSTEM}|{}", order.nik_pasien))?
+            .context("NIK pasien tidak ditemukan saat verifikasi gambar")?;
+        ensure!(
+            service_identity_matches(&service, &expected_patient, &order.encounter),
+            "Patient/Encounter ServiceRequest tidak cocok dengan order lokal; gambar tidak dikirim"
+        );
         let info = orthanc.study_info(&study_id)?;
         imaging_payload(&info, &service, org, &acsn, None)?;
         Ok(Some((service, info)))
@@ -1296,8 +1420,19 @@ fn send_direct(
             }
             let bytes = orthanc.instance_file(&instance.id)?;
             let (status, body) = api.upload_dicom(url, &fhir_id, &bytes)?;
-            let result = classify_upload(status, &body);
+            let result = classify_upload(status, &body, &instance.sop_uid);
             if !matches!(result.as_str(), "DIUNGGAH" | "SUDAH_ADA") {
+                append(
+                    &journal.with_file_name("riwayat-upload-dicom.jsonl"),
+                    &json!({"Time":Utc::now().to_rfc3339(),"Acsn":acsn,"HttpStatus":status,"Status":result,"Issue":upload_summary(&body)}),
+                )?;
+                eprintln!(
+                    "Radiologi {acsn}: HTTP {status}, {result}; {}",
+                    upload_summary(&body)
+                );
+                if result == "RESPONS_TIDAK_PASTI" {
+                    return Ok(("HASIL_TIDAK_PASTI".into(), Some(status)));
+                }
                 return Ok((
                     if matches!(result.as_str(), "AUTENTIKASI_GAGAL") {
                         result
@@ -1320,26 +1455,60 @@ fn send_direct(
     Ok(("DIUNGGAH_SATUSEHAT".into(), Some(200)))
 }
 
+/// `allow_rename`: boleh memasangkan study yang ACSN-nya beda lalu mengubah ACSN di PACS.
+/// Sapuan riwayat lama hanya mengirim study yang ACSN-nya sudah sama dengan order.
 fn run_inner(
     config: &Config,
-    from: NaiveDate,
-    to: NaiveDate,
+    scope: &Scope,
     folder: &Path,
     org: &str,
-    zone: Tz,
     orthanc: &Orthanc,
+    api: &mut Api,
+    allow_rename: bool,
 ) -> Result<()> {
     let service_journal = folder.join("riwayat-servicerequest.jsonl");
     let image_journal = folder.join(IMAGE_HISTORY);
-    let mut api = Api::new(config)?;
-    let mut orders = read_orders(config, from, to)?;
-    let mapped = apply_mapping(config, &orders, &mapping_dictionary(folder)?)?;
-    if mapped > 0 {
-        orders = read_orders(config, from, to)?;
-        eprintln!("Mapping radiologi otomatis: {mapped} ditambahkan.");
+    let zone = chrono_tz::Asia::Jakarta;
+    let mut orders = read_orders(config, scope)?;
+    if orders.is_empty() {
+        return Ok(());
     }
-    run_service_requests(config, &mut api, &orders, org, &service_journal, zone)?;
-    orders = read_orders(config, from, to)?;
+    if crate::backlog::enabled("SIMRS_AUTOMAP_RADIOLOGI") {
+        let mapped = apply_mapping(config, &orders, &mapping_dictionary(folder)?, folder)?;
+        if mapped > 0 {
+            orders = read_orders(config, scope)?;
+            eprintln!(
+                "Mapping radiologi: {mapped} baris berubah (lihat riwayat-mapping-radiologi.jsonl); hasil dibaca ulang."
+            );
+        }
+    }
+    // Seperti versi .NET: order yang kunjungannya belum ber-Encounter (mis. tanggal daftar di
+    // luar rentang putaran) dibuatkan Encounter dulu, dengan syarat yang sama.
+    let mut without = orders
+        .iter()
+        .filter(|o| !o.has_service_request && o.encounter.is_empty())
+        .map(|o| o.no_rawat.clone())
+        .collect::<Vec<_>>();
+    without.sort();
+    without.dedup();
+    if !without.is_empty() {
+        crate::satusehat::send_encounters_for(config, api, &without, org, folder)?;
+        orders = read_orders(config, scope)?;
+    }
+    run_service_requests(config, api, &orders, org, &service_journal, zone)?;
+    orders = read_orders(config, scope)?;
+    let (from, to) = match scope {
+        Scope::Window(from, to) => (*from, *to),
+        Scope::Visits(_) => {
+            let today = crate::schedule::now().date();
+            let first = orders
+                .iter()
+                .filter_map(|o| NaiveDate::parse_from_str(&o.tanggal, "%Y-%m-%d").ok())
+                .min()
+                .unwrap_or(today);
+            (first, today)
+        }
+    };
     let mut studies = Vec::new();
     let patients = orders
         .iter()
@@ -1366,6 +1535,8 @@ fn run_inner(
             .copied();
         let selected = if let Some(order) = exact {
             Some(order)
+        } else if !allow_rename {
+            None
         } else {
             let patient_studies = studies
                 .iter()
@@ -1386,8 +1557,6 @@ fn run_inner(
                                     | "IMAGINGSTUDY_ADA"
                                     | "HASIL_TIDAK_PASTI"
                                     | "TIDAK_PASTI_UBAH_ACSN"
-                                    | "IMAGINGSTUDY_BELUM_ADA"
-                                    | "SERVICEREQUEST_TIDAK_ADA"
                                     | "ACSN_DIUBAH"
                                     | "MULAI"
                             )
@@ -1415,6 +1584,14 @@ fn run_inner(
             }
         };
         let Some(order) = selected else {
+            if !allow_rename {
+                // Sapuan riwayat: study tanpa ACSN yang sama memang tidak diproses otomatis.
+                continue;
+            }
+            eprintln!(
+                "Study {} menunggu: pasangan order tidak unik, ACSN/tanggal tidak cocok atau status ditahan; periksa manual",
+                study.id
+            );
             continue;
         };
         let acsn = order.acsn();
@@ -1423,6 +1600,9 @@ fn run_inner(
             || order.no_rm != study.patient
             || !study.stable
         {
+            eprintln!(
+                "Radiologi {acsn} menunggu: ServiceRequest/ACSN/PatientID/stabilitas study belum memenuhi syarat"
+            );
             continue;
         }
         if states.get(&acsn).is_some_and(|s| {
@@ -1460,7 +1640,7 @@ fn run_inner(
     );
     let direct = mode == "direct";
     let dicom_url = if direct {
-        Some(dicom_url(config, &api)?)
+        Some(dicom_url(config, api)?)
     } else {
         None
     };
@@ -1472,7 +1652,7 @@ fn run_inner(
         save_image_outcome(&image_journal, &acsn, &study.id, "MULAI", None, "")?;
         let result = if direct {
             send_direct(
-                &mut api,
+                api,
                 orthanc,
                 study,
                 order,
@@ -1539,7 +1719,13 @@ fn run_inner(
     Ok(())
 }
 
-pub fn run(config: &Config, from: NaiveDate, to: NaiveDate, folder: &Path) -> Result<()> {
+pub fn run(
+    config: &Config,
+    from: NaiveDate,
+    to: NaiveDate,
+    folder: &Path,
+    api: &mut Api,
+) -> Result<()> {
     let org = config.get(SATU[4])?;
     ensure!(
         !org.is_empty() && org.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'),
@@ -1549,9 +1735,94 @@ pub fn run(config: &Config, from: NaiveDate, to: NaiveDate, folder: &Path) -> Re
         eprintln!("Orthanc belum dikonfigurasi; pengiriman radiologi dilewati.");
         return Ok(());
     };
-    let zone: Tz = "Asia/Jakarta".parse().expect("zona waktu bawaan valid");
-    run_inner(config, from, to, folder, &org, zone, &orthanc)
+    run_inner(
+        config,
+        &Scope::Window(from, to),
+        folder,
+        &org,
+        &orthanc,
+        api,
+        true,
+    )
+}
+
+/// Radiologi untuk kunjungan tertentu (sapuan semua riwayat). ACSN di PACS tidak diubah.
+pub fn run_for_visits(
+    config: &Config,
+    no_rawat: &[String],
+    folder: &Path,
+    api: &mut Api,
+) -> Result<()> {
+    let org = config.get(SATU[4])?;
+    ensure!(
+        !org.is_empty() && org.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'),
+        "IDSATUSEHAT tidak valid"
+    );
+    let Some(orthanc) = Orthanc::new(config)? else {
+        return Ok(());
+    };
+    run_inner(
+        config,
+        &Scope::Visits(no_rawat),
+        folder,
+        &org,
+        &orthanc,
+        api,
+        false,
+    )
 }
 
 #[cfg(test)]
-mod tests;
+mod upload_regression_tests {
+    use super::*;
+    fn failed(code: u32) -> String {
+        json!({"00081198":{"vr":"SQ","Value":[{"00081155":{"vr":"UI","Value":["1.2.3"]},"00081197":{"vr":"US","Value":[code]}}]}}).to_string()
+    }
+    #[test]
+    fn duplicate_is_not_same_as_generic_409() {
+        assert_eq!(classify_upload(409, &failed(0x0111), "1.2.3"), "SUDAH_ADA");
+        assert_eq!(classify_upload(409, &failed(0x0122), "1.2.3"), "DITOLAK");
+        assert_eq!(classify_upload(409, "conflict", "1.2.3"), "DITOLAK");
+        assert_eq!(
+            classify_upload(401, &failed(0x0111), "1.2.3"),
+            "AUTENTIKASI_GAGAL"
+        );
+    }
+    #[test]
+    fn malformed_2xx_cannot_be_counted_as_uploaded() {
+        for body in ["<html>error</html>", "{}", "[]"] {
+            assert_eq!(classify_upload(200, body, "1.2.3"), "RESPONS_TIDAK_PASTI");
+        }
+        assert_eq!(classify_upload(200, &failed(0xA900), "1.2.3"), "DITOLAK");
+    }
+    #[test]
+    fn success_requires_the_requested_instance() {
+        let body =
+            json!({"00081199":{"vr":"SQ","Value":[{"00081155":{"vr":"UI","Value":["1.2.3"]}}]}})
+                .to_string();
+        assert_eq!(classify_upload(200, &body, "1.2.3"), "DIUNGGAH");
+        assert_eq!(classify_upload(200, &body, "9.8.7"), "RESPONS_TIDAK_PASTI");
+        assert_eq!(
+            classify_upload(200, &failed(0x0111), "9.8.7"),
+            "RESPONS_TIDAK_PASTI"
+        );
+    }
+    #[test]
+    fn failure_summary_is_safe_and_actionable() {
+        assert_eq!(upload_summary(&failed(0xA900)), "FailureReason=0xA900");
+        assert!(!upload_summary("PRIVATE PATIENT TEXT").contains("PRIVATE"));
+    }
+    #[test]
+    fn legacy_imagingstudy_state_is_visible_for_reconciliation() {
+        assert!(image_held("IMAGINGSTUDY_ADA"));
+        assert!(!image_held("DIUNGGAH_SATUSEHAT"));
+    }
+    #[test]
+    fn service_request_must_belong_to_both_patient_and_encounter() {
+        let s = json!({"resourceType":"ServiceRequest","subject":{"reference":"Patient/p1"},"encounter":{"reference":"Encounter/e1"}});
+        assert!(service_identity_matches(&s, "p1", "e1"));
+        assert!(!service_identity_matches(&s, "p2", "e1"));
+        assert!(!service_identity_matches(&s, "p1", "e2"));
+        assert!(!service_identity_matches(&s, "p1", ""));
+    }
+}

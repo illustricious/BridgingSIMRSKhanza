@@ -1,2 +1,0 @@
-Contoh riwayat berisi data buatan, dihasilkan pustaka bridging .NET (SimrsGramedika.Radiologi).
-Dipakai tes untuk memastikan Rust membaca riwayat dan menghitung sidik data yang sama.

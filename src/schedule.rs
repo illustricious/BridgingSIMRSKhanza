@@ -15,8 +15,9 @@ use std::{
 /// Sapuan saat service mulai hanya mencakup hari ini; jadwal berikutnya
 /// menentukan sendiri panjang sapuan, termasuk saat service dimulai ulang.
 const STARTUP_DAYS: i64 = 1;
-/// Jam sapuan SATUSEHAT dan jumlah hari (termasuk hari ini) yang disapu.
-const SATUSEHAT_TIMES: [(u32, i64); 6] = [(0, 7), (6, 2), (9, 2), (12, 2), (15, 2), (18, 2)];
+/// Jam sapuan SATUSEHAT dan jumlah hari (termasuk hari ini) yang disapu: 00:00 tujuh hari,
+/// slot lain hanya hari ini. Data yang lebih lama ditangani sapuan semua riwayat (cursor).
+const SATUSEHAT_TIMES: [(u32, i64); 6] = [(0, 7), (6, 1), (9, 1), (12, 1), (15, 1), (18, 1)];
 
 /// Jadwal dan rentang tanggal selalu WIB, termasuk saat OS memakai UTC.
 pub(crate) fn now() -> NaiveDateTime {
@@ -147,4 +148,29 @@ pub(crate) fn serve(
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    use chrono::NaiveDate;
+
+    fn at(h: u32, m: u32) -> NaiveDateTime {
+        NaiveDate::from_ymd_opt(2026, 12, 8)
+            .unwrap()
+            .and_hms_opt(h, m, 0)
+            .unwrap()
+    }
+
+    #[test]
+    fn midnight_sweeps_seven_days_other_slots_only_today() {
+        let r = next_satusehat(at(23, 10));
+        assert_eq!((r.due, r.days), (at(0, 0) + Span::days(1), 7));
+        for (now, hour) in [
+            (at(0, 30), 6),
+            (at(7, 0), 9),
+            (at(12, 0), 15),
+            (at(17, 59), 18),
+        ] {
+            let r = next_satusehat(now);
+            assert_eq!((r.due, r.days), (at(hour, 0), 1));
+        }
+    }
+}

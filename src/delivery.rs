@@ -24,6 +24,38 @@ pub(super) const MANUAL: &str = "diisi manual";
 /// Gangguan sesaat sebanyak ini berturut-turut baru menghentikan putaran.
 const MAX_FAILURES_IN_ROW: u32 = 5;
 
+/// Awalan issue bila SATUSEHAT menolak karena kodenya tidak dikenal; diikuti kode itu (sama dengan .NET).
+pub(super) const UNKNOWN_CODE: &str = "kode:";
+/// Awalan issue untuk kiriman yang berhasil memakai kode induk: "induk:asli>induk" (sama dengan .NET).
+pub(super) const PARENT_ISSUE: &str = "induk:";
+/// Issue bila kiriman dengan kode induk juga ditolak tanpa keterangan kode.
+const PARENT_REJECTED: &str = "induk-ditolak";
+
+/// Kode dari "Code not found: 'X'" pada OperationOutcome, bila ada.
+pub(super) fn unknown_code(body: &Value) -> Option<String> {
+    const MARK: &str = "Code not found: '";
+    let issues = body.get("issue")?.as_array()?;
+    issues
+        .iter()
+        .flat_map(|i| {
+            [
+                i.get("diagnostics").and_then(Value::as_str),
+                i.pointer("/details/text").and_then(Value::as_str),
+            ]
+        })
+        .flatten()
+        .find_map(|text| {
+            let rest = &text[text.find(MARK)? + MARK.len()..];
+            let code = &rest[..rest.find('\'')?];
+            (!code.is_empty()
+                && code.len() <= 20
+                && code
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b".+*-".contains(&b)))
+            .then(|| code.to_owned())
+        })
+}
+
 /// Ditolak karena datanya sendiri: tidak diulang sampai datanya berubah.
 pub(super) fn rejected(status: &str) -> bool {
     matches!(
@@ -132,8 +164,14 @@ pub(super) fn classify_post(result: Result<(u16, Value)>) -> Post {
         502 | 504 => "HASIL_TIDAK_PASTI",
         _ => "LAYANAN_GAGAL",
     };
+    let issue = match status {
+        "DITOLAK" => unknown_code(&body)
+            .map(|code| format!("{UNKNOWN_CODE}{code}"))
+            .unwrap_or_else(|| text("/issue/0/code")),
+        _ => text("/issue/0/code"),
+    };
     Post {
-        issue: text("/issue/0/code"),
+        issue,
         ..Post::status(status, Some(http))
     }
 }
@@ -238,8 +276,17 @@ pub(super) struct Item<'a> {
     pub(super) content: &'a str,
 }
 
+/// Kiriman cadangan dengan kode induk WHO, dipakai hanya bila SATUSEHAT menolak
+/// `code` sebagai kode yang tidak dikenal (perilaku sama dengan .NET).
+pub(super) struct ParentCode {
+    pub(super) code: String,
+    pub(super) parent: String,
+    pub(super) payload: Value,
+}
+
 pub(super) enum Prepared {
     Ready(Value),
+    WithParent(Value, ParentCode),
     NikNotFound(&'static str),
     /// Menunggu data lain; tidak dicatat.
     Waiting,
@@ -294,6 +341,11 @@ impl Sender {
         })
     }
 
+    /// Issue catatan terakhir untuk kunci ini (mis. "induk:R10.49>R10.4").
+    pub(super) fn last_issue(&self, key: &str) -> Option<&str> {
+        self.journal.last(key).map(|r| r.issue.as_str())
+    }
+
     pub(super) fn summary(&self, what: &str) {
         let t = &self.tally;
         println!(
@@ -345,7 +397,7 @@ impl Sender {
             }
         }
         let prepared = prepare(api).and_then(|prepared| {
-            if matches!(prepared, Prepared::Ready(_)) {
+            if matches!(prepared, Prepared::Ready(_) | Prepared::WithParent(..)) {
                 api.get_token()?;
             }
             Ok(prepared)
@@ -357,7 +409,7 @@ impl Sender {
             }
             Ok(Prepared::NikNotFound(status)) => Post::status(status, None),
             // Diminta berhenti sebelum sempat POST: tidak dicatat, dicoba lagi nanti.
-            Ok(Prepared::Ready(_)) if crate::stopping() => {
+            Ok(Prepared::Ready(_) | Prepared::WithParent(..)) if crate::stopping() => {
                 self.tally.waiting += 1;
                 return Ok(Delivery::Waiting);
             }
@@ -365,6 +417,30 @@ impl Sender {
                 // Dicatat tepat sebelum POST: bila program mati di sini, data ini ditahan.
                 self.journal.write(&mut record, "MULAI")?;
                 classify_post(api.request("POST", &format!("/{}", item.resource), Some(&payload)))
+            }
+            Ok(Prepared::WithParent(payload, parent)) => {
+                self.journal.write(&mut record, "MULAI")?;
+                let path = format!("/{}", item.resource);
+                let first = classify_post(api.request("POST", &path, Some(&payload)));
+                if first.status == "DITOLAK"
+                    && first.issue == format!("{UNKNOWN_CODE}{}", parent.code)
+                    && !crate::stopping()
+                {
+                    eprintln!(
+                        "{} {}: kode {} tidak dikenal SATUSEHAT, dicoba dengan kode induk {}",
+                        item.no_rawat, item.label, parent.code, parent.parent
+                    );
+                    let mut second =
+                        classify_post(api.request("POST", &path, Some(&parent.payload)));
+                    if second.id.is_some() {
+                        second.issue = format!("{PARENT_ISSUE}{}>{}", parent.code, parent.parent);
+                    } else if second.status == "DITOLAK" && second.issue == "value" {
+                        second.issue = PARENT_REJECTED.into();
+                    }
+                    second
+                } else {
+                    first
+                }
             }
             Err(error) => {
                 eprintln!("{} {}: {error:#}", item.no_rawat, item.label);
@@ -464,4 +540,30 @@ pub(super) fn attempt_id(key: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+mod parent_code_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn unknown_code_is_named_in_issue_like_dotnet() {
+        let body = json!({"resourceType":"OperationOutcome","issue":[{"code":"value","diagnostics":"Code not found: 'R10.49' in system icd-10"}]});
+        let post = classify_post(Ok((400, body)));
+        assert_eq!(post.status, "DITOLAK");
+        assert_eq!(post.issue, "kode:R10.49");
+    }
+
+    #[test]
+    fn details_text_is_also_read_and_garbage_is_ignored() {
+        let body = json!({"issue":[{"code":"value","details":{"text":"Code not found: 'A09.0'"}}]});
+        assert_eq!(unknown_code(&body).as_deref(), Some("A09.0"));
+        let bad = json!({"issue":[{"code":"value","diagnostics":"Code not found: 'x y; DROP'"}]});
+        assert_eq!(unknown_code(&bad), None);
+        assert_eq!(classify_post(Ok((400, bad))).issue, "value");
+    }
+
+    #[test]
+    fn other_rejections_keep_plain_issue_code() {
+        let body = json!({"issue":[{"code":"structure","diagnostics":"missing field"}]});
+        assert_eq!(classify_post(Ok((400, body))).issue, "structure");
+    }
+}
