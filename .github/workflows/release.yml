@@ -1,0 +1,53 @@
+name: Release
+# Push tag vYYYY.MM.DD -> tes, build Windows + Linux, lalu terbitkan GitHub Release berisi keduanya.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+          # 22.04 (glibc 2.35) supaya binary Linux juga jalan di server yang lebih lama.
+          - os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./tools/package-windows.ps1
+          Compress-Archive -Path dist/BridgingSIMRSKhanza-windows-x64 -DestinationPath dist/BridgingSIMRSKhanza-windows-x64.zip
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: |
+          sh tools/package-linux.sh
+          tar -C dist -czf dist/simrs-bridging-linux-x64.tar.gz simrs-bridging-linux-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ runner.os }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - run: (cd assets && sha256sum * > SHA256SUMS.txt)
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" assets/*
+          --repo "$GITHUB_REPOSITORY"
+          --title "SIMRS Bridging Rust ${GITHUB_REF_NAME#v}"
+          --generate-notes
