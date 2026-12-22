@@ -716,7 +716,8 @@ pub fn run(
         }
         let needs_staff =
             item.group == "Tanda vital" || item.group == "CarePlan" || item.group == "Kesan klinis";
-        if needs_staff && item.staff_nik.len() != 16 {
+        // NIK petugas kosong/salah format: dibiarkan, tidak dicari dan tidak dicatat.
+        if needs_staff && !crate::satusehat::valid_nik(&item.staff_nik) {
             sender.tally.waiting += 1;
             continue;
         }

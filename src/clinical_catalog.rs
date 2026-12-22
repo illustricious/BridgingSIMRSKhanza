@@ -686,7 +686,9 @@ pub fn run_stage(
                 .cloned()
                 .unwrap_or_default();
             let needs_practitioner = !spec.practitioner.is_empty();
-            if needs_practitioner && nik.is_empty() {
+            // NIK petugas kosong/salah format: dibiarkan, tidak dicari ke SATUSEHAT dan tidak
+            // dicatat (dulu GET-nya dijawab HTTP 400 dan menghentikan seluruh putaran).
+            if needs_practitioner && !crate::satusehat::valid_nik(&nik) {
                 sender.tally.waiting += 1;
                 continue;
             }

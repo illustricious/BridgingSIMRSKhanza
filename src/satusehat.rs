@@ -581,7 +581,9 @@ pub(super) fn send_encounters_for(
     let path = folder.join("riwayat-encounter.jsonl");
     send_encounters(config, api, visits, org, &path, &journal(&path)?)
 }
-fn valid_nik(nik: &str) -> bool {
+/// Format NIK 16 digit (kode provinsi 11..94, bukan angka seragam). NIK yang salah format
+/// tidak dicari ke SATUSEHAT: server menjawab galat, dan dulu itu menghentikan satu putaran.
+pub(crate) fn valid_nik(nik: &str) -> bool {
     nik.len() == 16
         && nik.bytes().all(|b| b.is_ascii_digit())
         && nik.bytes().any(|b| b != nik.as_bytes()[0])
